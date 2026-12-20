@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>账号物品整理 1.0 · 界面设计预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background:#0d0f13; color:#d7dae0; font-size:13px; padding:24px; line-height:1.5; }
+  .win { max-width:1200px; margin:0 auto; background:#14161b; border:1px solid #2a2e37; border-radius:12px; overflow:hidden; position:relative; }
+  .titlebar { background:#1a1d24; padding:9px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #2a2e37; }
+  .dot { width:11px; height:11px; border-radius:50%; display:inline-block; }
+  .dot.r{background:#c95c5c}.dot.y{background:#c9a45c}.dot.g{background:#5c9c6c}
+  .titlebar .t { margin-left:8px; color:#9aa2b1; font-size:12px; }
+  .card { background:#1c1f26; border:1px solid #2a2e37; border-radius:10px; }
+  .head { margin:14px 16px 0; padding:14px 18px; display:flex; align-items:center; }
+  .brand { font-size:19px; font-weight:700; color:#e8eaee; }
+  .brandsub { color:#6c7383; font-size:11px; margin-top:2px; }
+  .btn { background:#262b35; color:#d7dae0; border:1px solid #333947; border-radius:6px; padding:6px 14px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .btn.primary{background:#2f7d5c;border-color:#3a9d72;color:#fff}
+  .btn.ghost{background:#20242c}
+  .spacer{flex:1}
+  .chip{font-size:11px;color:#6c7383;border:1px solid #333947;border-radius:5px;padding:3px 9px}
+
+  .toprow { margin:12px 16px 0; padding:11px 14px; display:flex; align-items:center; gap:14px; }
+  .toprow label{color:#9aa2b1;font-size:12px;white-space:nowrap}
+  .inp { background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:7px 10px; color:#d7dae0; font-size:12px; flex:1; min-width:180px; }
+  .inp.ph{color:#565d6b}
+  .urlwrap { display:flex; align-items:center; gap:10px; flex:1; min-width:0; }
+
+  .viewtabs { display:flex; gap:4px; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:4px; flex-shrink:0; }
+  .vtab { padding:7px 20px; border-radius:6px; font-size:12px; color:#9aa2b1; cursor:pointer; text-align:center; }
+  .vtab.act { background:#26313d; color:#e8eaee; }
+
+  .main { display:flex; gap:12px; margin:12px 16px 16px; min-height:560px; }
+  .left { width:250px; flex-shrink:0; padding:12px; display:flex; flex-direction:column; }
+  .left h3 { font-size:13px; color:#c2c8d4; margin-bottom:10px; font-weight:600; }
+  .acct { padding:10px 11px; border-radius:7px; margin-bottom:6px; border:1px solid transparent; }
+  .acct.sel { background:#26313d; border-color:#34485a; }
+  .acct .nm { color:#e8eaee; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; }
+  .acct .meta { color:#6c7383; font-size:11px; margin-top:4px; }
+  .tag { font-size:10px; padding:1px 7px; border-radius:9px; }
+  .tag.ok { background:#1e3a2c; color:#5fc08a; }
+  .left .foot { margin-top:auto; display:flex; gap:8px; }
+  .left .foot .btn { flex:1; text-align:center; padding:7px 4px; }
+
+  .right { flex:1; padding:14px 16px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .kpis { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px; }
+  .kpi { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:12px 14px; }
+  .kpi.click { cursor:pointer; }
+  .kpi.click:hover { border-color:#3a9d72; }
+  .kpi .lb { color:#6c7383; font-size:11px; display:flex; align-items:center; justify-content:space-between; }
+  .kpi .lb em { font-style:normal; color:#5b6270; font-size:10px; }
+  .kpi .vl { color:#e8eaee; font-size:22px; font-weight:700; margin-top:3px; }
+  .kpi .sub { color:#5b6270; font-size:11px; margin-top:2px; }
+  .bar { height:6px; background:#262b35; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:#2f7d5c; border-radius:3px; }
+  .bar.warn > i { background:#c9a45c; }
+  .bar.hot > i { background:#c95c5c; }
+
+  .toolrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tabs { display:flex; gap:4px; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:4px; }
+  .tab { padding:6px 16px; border-radius:6px; font-size:12px; color:#9aa2b1; cursor:pointer; }
+  .tab.act { background:#26313d; color:#e8eaee; }
+  .tab .cnt { font-size:10px; color:#6c7383; margin-left:5px; }
+  .search { background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:7px 10px; color:#d7dae0; font-size:12px; width:230px; }
+  .search::placeholder{color:#565d6b}
+
+  .tblwrap { border:1px solid #2a2e37; border-radius:8px; overflow:hidden; flex:1; }
+  table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
+  thead th { background:#1a1d24; color:#8b93a3; font-weight:500; text-align:left; padding:9px 14px; border-bottom:1px solid #2a2e37; }
+  tbody td { padding:8px 14px; border-bottom:1px solid #21252d; color:#c7ccd6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  tbody tr:hover { background:#1f242c; }
+  td.no { color:#5b6270; }
+  td.qty { color:#d9b96c; text-align:right; font-variant-numeric:tabular-nums; }
+  td.mark { color:#8b93a3; }
+  .mk { font-size:10px; color:#7fb8e8; background:#1c2c3a; padding:1px 6px; border-radius:4px; }
+  .mk.b { color:#c9a4e8; background:#2a2038; }
+  .src { font-size:10px; color:#7fb8e8; background:#1c2c3a; padding:1px 6px; border-radius:4px; margin-right:4px; display:inline-block; }
+  .src b { color:#d9b96c; font-weight:500; }
+  .gift { white-space:normal; line-height:2; }
+  .gift-to { font-size:11px; color:#7fb8e8; background:#1c2c3a; border:1px solid #2a4256; padding:2px 9px; border-radius:5px; margin-right:5px; display:inline-block; cursor:pointer; }
+  .gift-to:hover { background:#264058; border-color:#3a6a8c; color:#a9d2f0; }
+  .masked{display:none}
+  .sec { max-width:1200px; margin:0 auto 10px; color:#6c7383; font-size:12px; display:flex; align-items:center; gap:8px;}
+  .sec b{color:#c2c8d4;font-size:14px}
+
+  .mask { position:absolute; inset:0; background:rgba(4,6,9,.72); align-items:center; justify-content:center; z-index:20; }
+  .mask:not(.masked){display:flex}
+  td.srcs { white-space:normal; overflow:visible; line-height:1.9; }
+  .modal { background:#191c23; border:1px solid #333947; border-radius:12px; width:560px; max-width:90%; padding:18px 20px; }
+  .modal h3 { font-size:15px; color:#e8eaee; font-weight:600; margin-bottom:4px; }
+  .modal .desc { color:#6c7383; font-size:11px; margin-bottom:14px; }
+  .modal table { font-size:12px; }
+  .modal th { padding:8px 12px; }
+  .modal td { padding:8px 12px; }
+  .modal .close { margin-top:16px; text-align:right; }
+</style>
+</head>
+<body>
+
+<div class="sec"><b>界面设计预览</b> · 账号物品整理 1.0 · 顶层 tab 与 URL 同行；点 KPI 看明细；分类只留道具/药品/宝石</div>
+
+<div class="win">
+  <div class="titlebar">
+    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    <span class="t">账号物品整理 · v1.0 · 多账号背包物品查看</span>
+  </div>
+
+  <div class="head card">
+    <div>
+      <div class="brand">账号物品整理</div>
+      <div class="brandsub">v1.0 · 多账号背包物品查看（负重 / 银贝 / 铜贝 / 道具 / 药品 / 宝石）</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="chip">更新日志</span>
+  </div>
+
+  <div class="toprow card">
+    <div class="viewtabs">
+      <div class="vtab act" data-view="sum">汇总</div>
+      <div class="vtab" data-view="single">单独账号</div>
+    </div>
+    <div class="urlwrap">
+      <label>用户URL</label>
+      <div class="inp ph">粘贴该账号的任意游戏页面URL（状态页 / 地图页均可）</div>
+      <button class="btn primary">识别并添加</button>
+      <button class="btn">删除账号</button>
+    </div>
+  </div>
+
+  <!-- ===== 汇总视图 ===== -->
+  <div id="view-sum">
+    <div class="main" style="display:block">
+      <div class="right card" style="padding:14px 16px">
+        <div class="kpis" style="grid-template-columns:1fr 1fr 1fr 1fr">
+          <div class="kpi">
+            <div class="lb">已读取账号</div>
+            <div class="vl">3</div>
+            <div class="sub">共 3 个账号</div>
+          </div>
+          <div class="kpi click" data-detail="weight">
+            <div class="lb">负重（各号合计）<em>点击看明细 ›</em></div>
+            <div class="vl">35,793 <span style="font-size:13px;color:#6c7383">/ 45,000</span></div>
+            <div class="bar warn"><i style="width:79.5%"></i></div>
+          </div>
+          <div class="kpi click" data-detail="silver">
+            <div class="lb">银贝合计<em>点击看明细 ›</em></div>
+            <div class="vl">38,808</div>
+            <div class="sub">&nbsp;</div>
+          </div>
+          <div class="kpi click" data-detail="copper">
+            <div class="lb">铜贝合计<em>点击看明细 ›</em></div>
+            <div class="vl">31,859,289</div>
+            <div class="sub">&nbsp;</div>
+          </div>
+        </div>
+
+        <div class="toolrow">
+          <div class="tabs" id="sum-tabs">
+            <div class="tab act" data-cat="道具">道具</div>
+            <div class="tab" data-cat="药品">药品</div>
+            <div class="tab" data-cat="宝石">宝石</div>
+          </div>
+          <input class="search" id="search-sum" placeholder="模糊搜索：物品名 / 账号 / 分类…">
+          <div class="spacer"></div>
+          <button class="btn ghost">导出 CSV</button>
+        </div>
+
+        <div class="tblwrap">
+          <table id="tbl-sum">
+            <colgroup><col style="width:46px"><col style="width:210px"><col style="width:58px"><col style="width:92px"><col></colgroup>
+            <thead><tr><th>#</th><th>物品名称</th><th>分类</th><th style="text-align:right">数量合计</th><th>来源账号（该号数量）</th></tr></thead>
+            <tbody>
+              <tr data-cat="道具" data-key="龙泉水 道具 周瑜"><td class="no">1</td><td>龙泉水</td><td>道具</td><td class="qty">×216</td><td class="mark srcs"><span class="src">周瑜 <b>×216</b></span></td></tr>
+              <tr data-cat="道具" data-key="引路蜂 道具 周瑜 荷叶"><td class="no">2</td><td>引路蜂</td><td>道具</td><td class="qty">×306</td><td class="mark srcs"><span class="src">周瑜 <b>×211</b></span><span class="src">荷叶 <b>×95</b></span></td></tr>
+              <tr data-cat="道具" data-key="附魔石 道具 周瑜 小乔"><td class="no">3</td><td>附魔石</td><td>道具</td><td class="qty">×15</td><td class="mark srcs"><span class="src">周瑜 <b>×8</b></span><span class="src">小乔 <b>×7</b></span></td></tr>
+              <tr data-cat="道具" data-key="乾坤袋 道具 周瑜"><td class="no">4</td><td>乾坤袋</td><td>道具</td><td class="qty">×19</td><td class="mark srcs"><span class="src">周瑜 <b>×19</b></span></td></tr>
+              <tr data-cat="道具" data-key="改名卡 道具 周瑜"><td class="no">5</td><td>改名卡</td><td>道具</td><td class="qty">×2</td><td class="mark srcs"><span class="src">周瑜 <b>×2</b></span></td></tr>
+              <tr data-cat="道具" data-key="新手豪华礼包 道具 周瑜 荷叶"><td class="no">6</td><td>新手豪华礼包</td><td>道具</td><td class="qty">×3</td><td class="mark srcs"><span class="src">周瑜 <b>×1</b></span><span class="src">荷叶 <b>×2</b></span></td></tr>
+              <tr data-cat="道具" data-key="流金锤 道具 周瑜"><td class="no">7</td><td>流金锤</td><td>道具</td><td class="qty">×1</td><td class="mark srcs"><span class="src">周瑜 <b>×1</b></span></td></tr>
+              <tr data-cat="药品" data-key="体力宝 药品 周瑜 小乔 荷叶"><td class="no">8</td><td>体力宝</td><td>药品</td><td class="qty">×71</td><td class="mark srcs"><span class="src">周瑜 <b>×25</b></span><span class="src">小乔 <b>×30</b></span><span class="src">荷叶 <b>×16</b></span></td></tr>
+              <tr data-cat="药品" data-key="万能药 药品 周瑜 小乔"><td class="no">9</td><td>万能药</td><td>药品</td><td class="qty">×350</td><td class="mark srcs"><span class="src">周瑜 <b>×200</b></span><span class="src">小乔 <b>×150</b></span></td></tr>
+              <tr data-cat="药品" data-key="三倍经验卡 药品 周瑜"><td class="no">10</td><td>三倍经验卡(30分钟)</td><td>药品</td><td class="qty">×40</td><td class="mark srcs"><span class="src">周瑜 <b>×40</b></span></td></tr>
+              <tr data-cat="宝石" data-key="龙珠 宝石 周瑜 小乔"><td class="no">11</td><td>龙珠</td><td>宝石</td><td class="qty">×9</td><td class="mark srcs"><span class="src">周瑜 <b>×6</b></span><span class="src">小乔 <b>×3</b></span></td></tr>
+              <tr data-cat="宝石" data-key="经验宝石 宝石 荷叶"><td class="no">12</td><td>经验宝石</td><td>宝石</td><td class="qty">×4</td><td class="mark srcs"><span class="src">荷叶 <b>×4</b></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager" id="sum-status"><span>日志：</span><span style="color:#5fc08a">3 个账号读取完成，共 42 种物品（道具 28 / 药品 10 / 宝石 4）</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 单独账号视图 ===== -->
+  <div id="view-single" class="masked">
+    <div class="main">
+      <div class="left card">
+        <h3>账号列表</h3>
+        <div class="acct sel">
+          <div class="nm">周瑜 <span class="tag ok">已读取</span></div>
+          <div class="meta">19:02 · 道具34 / 药品7 / 宝石1</div>
+        </div>
+        <div class="acct">
+          <div class="nm">小乔 <span class="tag ok">已读取</span></div>
+          <div class="meta">19:05 · 道具21 / 药品6 / 宝石2</div>
+        </div>
+        <div class="acct">
+          <div class="nm">荷叶 <span class="tag ok">已读取</span></div>
+          <div class="meta">19:07 · 道具18 / 药品5 / 宝石1</div>
+        </div>
+        <div class="foot">
+          <button class="btn primary">读取本号</button>
+          <button class="btn ghost">全部读取</button>
+        </div>
+      </div>
+
+      <div class="right card">
+        <div class="kpis">
+          <div class="kpi">
+            <div class="lb">负重 · 周瑜</div>
+            <div class="vl">11,931 <span style="font-size:13px;color:#6c7383">/ 15,000</span></div>
+            <div class="bar"><i style="width:79.5%"></i></div>
+            <div class="sub">占用 79.5%</div>
+          </div>
+          <div class="kpi">
+            <div class="lb">银贝</div>
+            <div class="vl">12,936</div>
+            <div class="sub">&nbsp;</div>
+          </div>
+          <div class="kpi">
+            <div class="lb">铜贝</div>
+            <div class="vl">10,619,763</div>
+            <div class="sub">&nbsp;</div>
+          </div>
+        </div>
+
+        <div class="toolrow">
+          <div class="tabs" id="single-tabs">
+            <div class="tab act" data-cat="道具">道具 <span class="cnt">34</span></div>
+            <div class="tab" data-cat="药品">药品 <span class="cnt">7</span></div>
+            <div class="tab" data-cat="宝石">宝石 <span class="cnt">1</span></div>
+          </div>
+          <input class="search" id="search-single" placeholder="模糊搜索：物品名 / 标记…">
+          <div class="spacer"></div>
+          <button class="btn ghost">导出 CSV</button>
+        </div>
+
+        <div class="tblwrap">
+          <table id="tbl-single">
+            <colgroup><col style="width:52px"><col style="width:150px"><col style="width:80px"><col></colgroup>
+            <thead><tr><th>#</th><th>物品名称</th><th style="text-align:right">数量</th><th>赠送给（点击填数量）</th></tr></thead>
+            <tbody>
+              <tr data-cat="道具" data-key="新手豪华礼包 道具"><td class="no">1</td><td>新手豪华礼包</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="龙泉水 道具"><td class="no">2</td><td>龙泉水</td><td class="qty">×216</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="附魔石 道具"><td class="no">3</td><td>附魔石</td><td class="qty">×8</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="改名卡 道具"><td class="no">4</td><td>改名卡</td><td class="qty">×2</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="引路蜂 道具"><td class="no">5</td><td>引路蜂</td><td class="qty">×211</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="流金锤 道具"><td class="no">6</td><td>流金锤</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="乾坤袋 道具"><td class="no">7</td><td>乾坤袋</td><td class="qty">×19</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="马 道具"><td class="no">8</td><td>马</td><td class="qty">×1305</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="卡里的信件 道具"><td class="no">9</td><td>卡里的信件</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+              <tr data-cat="道具" data-key="到 道具"><td class="no">10</td><td>到</td><td class="qty">×20</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager"><span>日志：</span><span style="color:#5fc08a">19:02:44 周瑜 读取完成 — 道具 4 页 / 药品 1 页 / 宝石 1 页，已合并</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 明细弹框（汇总视图 KPI） ===== -->
+  <div class="mask masked" id="mask">
+    <div class="modal">
+      <h3 id="m-title">负重明细</h3>
+      <div class="desc" id="m-desc">各账号当前值与上限</div>
+      <table id="m-table">
+        <thead><tr id="m-head"></tr></thead>
+        <tbody id="m-body"></tbody>
+      </table>
+      <div class="close"><button class="btn" id="m-close">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- ===== 赠送数量弹框（单独账号视图） ===== -->
+  <div class="mask masked" id="gift-mask">
+    <div class="modal" style="width:400px">
+      <h3 id="gift-title">赠送给 小乔</h3>
+      <div class="desc" id="gift-desc">物品：龙泉水　当前持有 ×216</div>
+      <div style="display:flex;align-items:center;gap:10px;margin:16px 0 6px;">
+        <label style="color:#9aa2b1;font-size:12px;white-space:nowrap">赠送数量</label>
+        <input class="inp" id="gift-qty" type="number" min="1" max="1000" value="1" style="flex:1;min-width:0">
+        <span style="color:#5b6270;font-size:11px;white-space:nowrap">范围 1–1000</span>
+      </div>
+      <div id="gift-err" class="masked" style="color:#c95c5c;font-size:11px;margin-top:2px">请输入 1 到 1000 之间的整数</div>
+      <div class="close"><button class="btn" id="gift-cancel">取消</button><button class="btn primary" id="gift-ok" style="margin-left:8px">确认</button></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function bindTabs(tabsId, tableId, searchId){
+  var wrap = document.getElementById(tabsId);
+  var tbl = document.getElementById(tableId);
+  var search = document.getElementById(searchId);
+  var cat = wrap.querySelector('.tab.act').getAttribute('data-cat');
+  function apply(){
+    var terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    tbl.querySelectorAll('tbody tr').forEach(function(tr){
+      var c = tr.getAttribute('data-cat');
+      var key = (tr.getAttribute('data-key')||'').toLowerCase();
+      var ok = (c===cat) && terms.every(function(t){ return key.indexOf(t)>=0; });
+      tr.style.display = ok ? '' : 'none';
+    });
+  }
+  wrap.querySelectorAll('.tab').forEach(function(t){
+    t.addEventListener('click', function(){
+      wrap.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('act'); });
+      t.classList.add('act'); cat = t.getAttribute('data-cat'); apply();
+    });
+  });
+  search.addEventListener('input', apply);
+}
+bindTabs('sum-tabs','tbl-sum','search-sum');
+bindTabs('single-tabs','tbl-single','search-single');
+
+document.querySelectorAll('.vtab').forEach(function(v){
+  v.addEventListener('click', function(){
+    document.querySelectorAll('.vtab').forEach(function(x){ x.classList.remove('act'); });
+    v.classList.add('act');
+    var s = v.getAttribute('data-view');
+    document.getElementById('view-sum').classList.toggle('masked', s!=='sum');
+    document.getElementById('view-single').classList.toggle('masked', s!=='single');
+  });
+});
+
+var detailMap = {
+  weight:{title:'负重明细',desc:'各账号当前负重 / 上限 / 占用率',head:['账号','当前负重','上限','占用率'],rows:[['周瑜','11,931','15,000','79.5%'],['小乔','10,240','15,000','68.3%'],['荷叶','13,622','15,000','90.8%'],['合计','35,793','45,000','79.5%']]},
+  silver:{title:'银贝明细',desc:'各账号银贝余额',head:['账号','银贝'],rows:[['周瑜','12,936'],['小乔','14,102'],['荷叶','11,770'],['合计','38,808']]},
+  copper:{title:'铜贝明细',desc:'各账号铜贝余额',head:['账号','铜贝'],rows:[['周瑜','10,619,763'],['小乔','11,284,510'],['荷叶','9,955,016'],['合计','31,859,289']]}
+};
+var mask=document.getElementById('mask');
+document.querySelectorAll('.kpi.click').forEach(function(k){
+  k.addEventListener('click', function(){
+    var d=detailMap[k.getAttribute('data-detail')];
+    document.getElementById('m-title').textContent=d.title;
+    document.getElementById('m-desc').textContent=d.desc;
+    document.getElementById('m-head').innerHTML=d.head.map(function(h){return '<th>'+h+'</th>';}).join('');
+    document.getElementById('m-body').innerHTML=d.rows.map(function(r){return '<tr><td>'+r[0]+'</td>'+r.slice(1).map(function(v){return '<td style="color:#d9b96c;text-align:right;font-variant-numeric:tabular-nums">'+v+'</td>';}).join('')+'</tr>';}).join('');
+    mask.classList.remove('masked');
+  });
+});
+document.getElementById('m-close').addEventListener('click',function(){mask.classList.add('masked');});
+mask.addEventListener('click',function(e){if(e.target===mask)mask.classList.add('masked');});
+
+var giftMask=document.getElementById('gift-mask');
+var giftCtx=null;
+function closeGift(){giftMask.classList.add('masked');}
+document.querySelectorAll('.gift-to').forEach(function(g){
+  g.addEventListener('click', function(){
+    var tr=g.closest('tr');
+    giftCtx={acct:g.getAttribute('data-acct'), item:tr.children[1].textContent.trim(), own:tr.children[2].textContent.trim()};
+    document.getElementById('gift-title').textContent='赠送给 '+giftCtx.acct;
+    document.getElementById('gift-desc').textContent='物品：'+giftCtx.item+'　当前持有 '+giftCtx.own;
+    document.getElementById('gift-qty').value='1';
+    document.getElementById('gift-err').classList.add('masked');
+    giftMask.classList.remove('masked');
+  });
+});
+document.getElementById('gift-cancel').addEventListener('click',closeGift);
+giftMask.addEventListener('click',function(e){if(e.target===giftMask)closeGift();});
+document.getElementById('gift-ok').addEventListener('click',function(){
+  var v=parseInt(document.getElementById('gift-qty').value,10);
+  var err=document.getElementById('gift-err');
+  if(isNaN(v)||v<1||v>1000){err.classList.remove('masked');return;}
+  err.classList.add('masked');
+  var log=document.querySelector('#view-single .pager span:last-child');
+  if(log)log.textContent='已赠送：'+giftCtx.item+' ×'+v+' → '+giftCtx.acct+'（演示）';
+  closeGift();
+});
+</script>
+
+</body>
+</html>
