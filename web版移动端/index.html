@@ -307,10 +307,11 @@
     </div>
 
     <div class="gs-note">
-      <b>挂刷辅助功能说明：</b>只需要输入修装地址，页面地址直接读取识别用户的URL。需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
+      <b>挂刷辅助功能说明：</b>遇怪URL为城市中走到有怪的URL，如果不填，默认获取识别URL。通常配合勾选启用卖装/修装一起。遇怪URL如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
       <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
     </div>
 
+    <div class="gs-row"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
     <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
     <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="25" placeholder="攻击与页面刷新统一间隔（ms，如 500）"></div>
     <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
@@ -319,10 +320,10 @@
       <input class="inp" id="gs-potion" placeholder="触发状态，英文 ; 隔开，如 诅咒9;诅咒10;">
     </div>
     <div class="gs-row">
-      <label class="ck"><input type="checkbox" id="gs-repair-ck">启用修装</label>
-      <input class="inp" id="gs-repair" placeholder="输入修装地址，直接调用">
+      <label class="ck" style="width:auto"><input type="checkbox" id="gs-repair-ck">启用卖装/修装（每隔</label>
+      <input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" style="flex:0 0 74px" placeholder="分钟">
+      <span style="color:var(--mut);font-size:11px;flex-shrink:0">分钟）</span>
     </div>
-    <div class="gs-row gs-sub"><input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" placeholder="修装间隔(分钟)，如 5"></div>
 
     <div class="gs-warn hidden" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
     <div class="gs-btns"><button class="btn primary" id="gs-toggle">开始挂刷</button></div>
@@ -714,10 +715,12 @@ function gsIsAnomaly(html){
   return /你已经阵亡|你已阵亡|已经受伤|请先治疗/.test(t);
 }
 function gsSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-function gsGet(url){
+function gsGet(url, minGap){
   if(!gsRun) return Promise.resolve('');
-  return gsSleep(gsEff.rate).then(function(){
+  // 卖装/修装等副本外导航至少 500ms, 点太快服务器会返回提示页而断链
+  return gsSleep(Math.max(gsEff.rate, minGap || 0)).then(function(){
     if(!gsRun) return '';
+    if(!url) return '';
     return api('grab', url, {}, true).then(function(r){ return r.html || ''; })
       .catch(function(){ return ''; });
   });
@@ -740,23 +743,23 @@ function gsLoad(){
   gsEff = null; gsKills = 0; gsStartTs = 0; gsLastRepair = 0;
   var c = GS_ALL[cur] || {};
   $('gs-acct').textContent = cur || '—';
+  $('gs-meet').value = c.meetUrl || '';
   $('gs-monster').value = c.monster || '';
   $('gs-rate').value = c.rate || '';
   $('gs-target').value = c.target || '';
   $('gs-potion-ck').checked = !!c.potionOn;
   $('gs-potion').value = c.potion || '';
   $('gs-repair-ck').checked = !!c.repairOn;
-  $('gs-repair').value = c.repairUrl || '';
   $('gs-repair-min').value = c.repairMin || '';
   gsUpdateStat('未运行');
 }
 function gsReadCfg(){
   return {
+    meetUrl: $('gs-meet').value.trim(),
     monster: $('gs-monster').value.trim(), rate: $('gs-rate').value.trim(),
     target: $('gs-target').value.trim(),
     potionOn: $('gs-potion-ck').checked, potion: $('gs-potion').value.trim(),
-    repairOn: $('gs-repair-ck').checked, repairUrl: $('gs-repair').value.trim(),
-    repairMin: $('gs-repair-min').value.trim()
+    repairOn: $('gs-repair-ck').checked, repairMin: $('gs-repair-min').value.trim()
   };
 }
 function gsStop(msg){
@@ -765,8 +768,73 @@ function gsStop(msg){
   gsUpdateStat('已停止');
   if(msg) toast(msg);
 }
+async function gsDoSellRepair(page, meetUrl){
+  // 卖装 + 修装（与 PC 端同口径）：
+  // 城内地图→铁匠铺→铁匠→装备出售→一键卖出白装
+  //   有装备: 结果页含「一键卖出成功」+「返回游戏」→ 点「返回游戏」
+  //   无可卖: 结果页「暂无可出售的装备！」+「返回」→ 点「返回」回装备出售页 → 再点「返回游戏」
+  // 再点 铁匠→修理装备→一键修理装备；最后不管当前页，直接访问遇怪URL。
+  var p = page || '', ok = true;
+  async function clickText(text){
+    if(!gsRun) return '';
+    var h = gsExact(p, text);
+    if(!h || gsDeadHref(h)) return '';
+    return await gsGet(gsResolve(h), 500);
+  }
+  if(!gsExact(p, '城内地图')){
+    var np = await clickText('返回游戏');
+    if(np) p = np;
+  }
+  if(!gsExact(p, '城内地图')){
+    var roleUrl = ROLES[cur] && ROLES[cur].url;
+    var np2 = await gsGet(roleUrl, 500);
+    if(np2) p = np2;
+  }
+  var np3 = await clickText('城内地图');
+  if(np3) p = np3;
+
+  var head = ['铁匠铺', '铁匠', '装备出售', '一键卖出白装'];
+  for(var i=0;i<head.length;i++){
+    if(!gsRun) return '';
+    var nh = await clickText(head[i]);
+    if(!nh){ gsUpdateStat('卖装/修装中断·缺「' + head[i] + '」'); ok = false; break; }
+    p = nh;
+  }
+  if(ok && gsRun){
+    var txt = gsText(p);
+    if(txt.indexOf('暂无可出售的装备') >= 0){
+      var b = await clickText('返回');       // 多一步: 回到「一键卖出白装」页
+      if(b) p = b;
+      var bg = await clickText('返回游戏');
+      if(!bg){ gsUpdateStat('卖装/修装中断·无可卖装备后无返回游戏'); ok = false; }
+      else p = bg;
+    } else {
+      var bg2 = await clickText('返回游戏'); // 一键卖出成功 → 返回游戏
+      if(!bg2){ gsUpdateStat('卖装/修装中断·卖装后无返回游戏'); ok = false; }
+      else p = bg2;
+    }
+  }
+  if(ok && gsRun){
+    if(!gsExact(p, '铁匠')){
+      var cm = await clickText('城内地图');
+      if(cm) p = cm;
+    }
+    var tail = ['铁匠', '修理装备', '一键修理装备'];
+    for(var j=0;j<tail.length;j++){
+      if(!gsRun) return '';
+      var nt = await clickText(tail[j]);
+      if(!nt){ gsUpdateStat('卖装/修装中断·缺「' + tail[j] + '」'); ok = false; break; }
+      p = nt;
+    }
+  }
+  gsUpdateStat(ok ? '卖装/修装完成·回遇怪URL' : '卖装/修装中断·回遇怪URL');
+  return await gsGet(meetUrl, 500);
+}
 function gsLoop(startUrl){
-  var u = startUrl;
+  // 遇怪URL: 优先用户输入, 留空则用系统识别的用户URL
+  var customMeet = !!(gsEff.meetUrl && gsEff.meetUrl.trim());
+  var meetUrl = gsEff.meetUrl || (ROLES[cur] && ROLES[cur].url) || startUrl;
+  var u = meetUrl;
   function step(page){
     if(!gsRun) return;
     if(gsEff.target > 0 && gsKills >= gsEff.target){ gsStop('已击杀 ' + gsEff.target + ' 只，停止挂刷'); return; }
@@ -822,11 +890,15 @@ function gsLoop(startUrl){
         return gsGet(u).then(step);
       }
     }
-    // 5) 修装间隔 → 直接访问修装URL（不做铁匠铺兜底）
+    // 5) 按间隔执行「卖装/修装」, 完成后直接访问遇怪URL
     if(gsEff.repairOn && Date.now() - gsLastRepair >= gsEff.repairMin * 60000){
-      gsUpdateStat('修装中');
+      gsUpdateStat('卖装/修装中');
       gsLastRepair = Date.now();
-      return gsGet(gsEff.repairUrl).then(function(){ return gsGet(u); }).then(step);
+      return gsDoSellRepair(page, meetUrl).then(function(np){
+        if(!gsRun) return;
+        u = meetUrl;
+        return step(np || '');
+      });
     }
     // 6) 地图页按怪物名模糊匹配, 点怪开打
     var ml = gsFindMonster(page, gsEff.monster);
@@ -836,13 +908,18 @@ function gsLoop(startUrl){
       return gsGet(u).then(step);
     }
     // 7) 没怪 → 一直刷新（与攻击共用攻击频率）
+    //    优先点页面「刷新」; 没有则重访遇怪URL换新链接
     window.__gsLastPage = page;          // 便于在 vConsole 查看当前抓到的页面
     window.__gsLastAnchors = gsAnchors(page);
     gsUpdateStat('刷新找怪·' + window.__gsLastAnchors.length + '链');
     var rf = gsExact(page, '刷新');
     if(rf && !gsDeadHref(rf)) u = gsResolve(rf);
+    else if(customMeet) u = meetUrl;
     return gsGet(u).then(step);
   }
+  // 入口: 填了遇怪URL则直接进入, 避免「返回游戏」把它带离遇怪页;
+  // 不填则与旧版完全一致: 先点一次「返回游戏」回到地图
+  if(customMeet) return gsGet(u).then(step);
   return gsGet(u).then(function(p){
     if(!gsRun) return;
     var back = gsExact(p, '返回游戏');
@@ -853,6 +930,9 @@ function gsLoop(startUrl){
 function gsStart(){
   if(!cur){ toast('请先选择账号'); return; }
   var cfg = gsReadCfg();
+  if(cfg.meetUrl && !/^https?:\/\//i.test(cfg.meetUrl)){
+    toast('遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL'); return;
+  }
   if(!cfg.monster){ toast('请输入怪物名称'); return; }
   var rate = parseInt(cfg.rate, 10);
   if(isNaN(rate) || rate < 25){ toast('攻击频率不能小于 25 ms'); return; }
@@ -860,9 +940,8 @@ function gsStart(){
   cfg.target = cfg.target ? parseInt(cfg.target, 10) : 0;
   if(cfg.target && (isNaN(cfg.target) || cfg.target < 1)){ toast('击杀数量需为正整数'); return; }
   if(cfg.repairOn){
-    if(!cfg.repairUrl){ toast('启用修装时请输入修装地址'); return; }
     cfg.repairMin = parseFloat(cfg.repairMin);
-    if(isNaN(cfg.repairMin) || cfg.repairMin <= 0){ toast('请输入有效的修装间隔（分钟）'); return; }
+    if(isNaN(cfg.repairMin) || cfg.repairMin <= 0){ toast('启用卖装/修装时请输入有效的间隔（分钟）'); return; }
   } else cfg.repairMin = 0;
   // 点击「开始挂刷」即存储该账号配置（每号独立）
   GS_ALL[cur] = cfg; saveGsAll();
@@ -870,7 +949,7 @@ function gsStart(){
   gsUpdateStat('启动中');
   gsTick = setInterval(function(){ if(gsRun) gsUpdateStat(); }, 1000);
   toast('已保存配置并开始挂刷');
-  var url = ROLES[cur] && ROLES[cur].url;
+  var url = cfg.meetUrl || (ROLES[cur] && ROLES[cur].url);
   if(!url){ gsStop('当前账号没有URL'); return; }
   gsLoop(url).catch(function(){ if(gsRun) gsStop('挂刷异常停止'); });
 }

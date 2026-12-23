@@ -415,22 +415,23 @@
         </div>
 
         <div class="gs-note">
-          <b>挂刷辅助功能说明：</b>只需要输入修装地址，页面地址直接读取识别用户的URL。需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
+          <b>挂刷辅助功能说明：</b>遇怪URL为城市中走到有怪的URL，如果不填，默认获取识别URL。通常配合勾选启用卖装/修装一起。遇怪URL如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
           <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
         </div>
 
+        <div class="gs-row"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
         <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
-        <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="1" placeholder="攻击频率（ms）"></div>
+        <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="25" placeholder="攻击与页面刷新统一间隔（ms，如 500）"></div>
         <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
         <div class="gs-row">
           <label class="ck"><input type="checkbox" id="gs-potion-ck">启用万能药</label>
           <input class="inp" id="gs-potion" placeholder="输入触发使用的状态">
         </div>
         <div class="gs-row">
-          <label class="ck"><input type="checkbox" id="gs-repair-ck">启用修装</label>
-          <input class="inp" id="gs-repair" placeholder="输入修装地址，直接调用">
+          <label class="ck" style="width:auto"><input type="checkbox" id="gs-repair-ck">启用卖装/修装（每隔</label>
+          <input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" style="flex:0 0 74px" placeholder="分钟">
+          <span style="color:#9aa2b1;font-size:11px;flex-shrink:0">分钟）</span>
         </div>
-        <div class="gs-row" style="padding-left:95px"><input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" placeholder="修装间隔(分钟)，如 5"></div>
 
         <div class="gs-warn hidden" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
         <div class="gs-btns"><button class="btn primary" id="gs-toggle">开始挂刷</button></div>
@@ -620,13 +621,14 @@ var gsRunning = false, gsTimer = null, gsKills = 0, gsStartTs = 0, gsEff = null;
 function gsLoad(){
   var c = GS[cur] || {};
   $('gs-acct').textContent = cur || '—';
+  $('gs-meet').value = c.meetUrl || '';
   $('gs-monster').value = c.monster || '';
   $('gs-rate').value = c.rate || '';
   $('gs-target').value = c.target || '';
   $('gs-potion-ck').checked = !!c.potionOn;
   $('gs-potion').value = c.potion || '';
   $('gs-repair-ck').checked = !!c.repairOn;
-  $('gs-repair').value = c.repair || '';
+  $('gs-repair-min').value = c.repairMin || '';
   gsKills = c.kills || 0;
   gsUpdateStat();
 }
@@ -643,11 +645,12 @@ function gsUpdateStat(){
 }
 function gsSnapshot(){
   return {
+    meetUrl: $('gs-meet').value.trim(),
     monster: $('gs-monster').value.trim(),
     rate: $('gs-rate').value.trim(),
     target: $('gs-target').value.trim(),
     potionOn: $('gs-potion-ck').checked, potion: $('gs-potion').value.trim(),
-    repairOn: $('gs-repair-ck').checked, repair: $('gs-repair').value.trim()
+    repairOn: $('gs-repair-ck').checked, repairMin: $('gs-repair-min').value.trim()
   };
 }
 function gsStop(msg){

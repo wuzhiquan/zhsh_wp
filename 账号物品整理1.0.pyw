@@ -9,8 +9,8 @@
   · 赠送: 单独账号视图点「赠送给」→ 填数量(≤持有, ≤1000), 后台走游戏内赠送流程
     (好友→查找玩家→赠送物品→核实赠送人→提交→检测负重不足), 宝石类不可赠送
   · 挂刷辅助: 顶栏「挂刷辅助」按当前选中账号打开弹框, 按攻击频率统一节奏
-    返回游戏→点怪→点攻击→结算点继续(计1只)→继续点怪; 异常点返回游戏,
-    没怪则刷新; 可选万能药(按「你状态」匹配)与定时修装(直接访问修装URL)。
+    遇怪URL(留空默认识别URL)→点怪→点攻击→结算点「继续」/「继续战斗」(计1只)→继续点怪;
+    没怪则刷新; 可选万能药(按「你状态」匹配)与定时「启用卖装/修装」(自动走铁匠铺流程后回遇怪URL)。
     每账号独立保存上次配置, 关闭弹框自动停止, 统计击杀不写日志。
 数据落到 数据/背包数据.json; 账号落到 配置/账号物品整理配置.json;
 挂刷配置落到 配置/挂刷辅助配置.json。
@@ -60,10 +60,11 @@ CATS = ("道具", "药品", "宝石")
 CHANGELOG = """\
 【v1.1】2026-12-22
 · 新增「挂刷辅助」：顶栏「删除账号」后增加入口，按当前选中账号弹出配置与击杀统计面板。
-  返回游戏→地图页模糊匹配怪物名→点攻击→结算点击「继续」/「继续战斗」计1只→继续点怪；异常点「返回游戏」，
+  遇怪URL（留空默认识别URL）→地图页模糊匹配怪物名→点攻击→结算点击「继续」/「继续战斗」计1只→继续点怪；
   找不到怪物一直刷新页面；攻击与刷新统一使用设置的攻击频率。
 · 支持启用万能药（按英文 ; 分隔的触发状态，在「你状态」段匹配；不启用则完全不消耗万能药）
-  与启用修装（直接访问输入的修装URL，按「修装间隔(分钟)」执行，不做铁匠铺兜底）。
+  与启用卖装/修装（按「每隔N分钟」自动走 城内地图→铁匠铺→铁匠→装备出售→一键卖出白装
+  →返回游戏/无可卖时多一次返回→铁匠→修理装备→一键修理装备，最后直接访问遇怪URL）。
 · 点击「开始挂刷」即保存该账号配置，运行中修改不生效，停止后修改再开始才生效；
   关闭弹框自动停止；每账号单独存储上次配置；仅显示击杀统计，不写日志。
 · 同步移动端：汇总页去掉「删除账号」、更新数据改为次按钮样式；单独账号页去掉「全部读取」，
@@ -1143,8 +1144,8 @@ class GiftWorker(QThread):
 # 挂刷辅助 · 后台线程 + 配置弹框（统计击杀, 不写日志）
 # ============================================================
 GS_NOTE = (
-    "挂刷辅助功能说明：只需要输入修装地址，页面地址直接读取识别用户的URL。"
-    "需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止"
+    "挂刷辅助功能说明：遇怪URL为城市中走到有怪的URL，如果不填，默认获取识别URL。"
+    "通常配合勾选启用卖装/修装一起。遇怪URL如果找不到怪物，会一直刷新页面，直到找到为止"
     "（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，"
     "匹配到，执行攻击指令）。不要关闭挂刷辅助弹框，关闭自动停止。"
     "每一个账号单独存储上一次使用记录。\n"
@@ -1181,20 +1182,102 @@ class GuashuaWorker(QThread):
         goal = ("%d" % target) if target > 0 else "不限"
         self.sig_stat.emit(self.status, self.kills, "%s / %02d:%02d" % (goal, el // 60, el % 60))
 
-    def _sleep(self):
-        """统一节奏：每次请求前等待一个攻击频率周期, 可被 stop() 立即打断。"""
-        end = time.time() + self.rate / 1000.0
+    def _sleep(self, min_gap=0.0):
+        """统一节奏：每次请求前等待一个攻击频率周期, 可被 stop() 立即打断。
+        卖装/修装等副本外导航至少 500ms, 点太快服务器会返回「返回 | 返回游戏」提示页而断链。"""
+        end = time.time() + max(self.rate / 1000.0, min_gap)
         while self.running and time.time() < end:
             time.sleep(min(0.05, max(0.001, end - time.time())))
 
-    def _get(self, sess, url):
+    def _get(self, sess, url, min_gap=0.0):
         if not self.running or not url:
             return ""
-        self._sleep()
+        self._sleep(min_gap)
         try:
             return fetch(sess, url)
         except Exception:
             return ""
+
+    def _click_link(self, sess, page, text, gap=0.5):
+        """精确点击某链接并返回新页面; 找不到/无效/请求失败返回 ''。"""
+        a = find_exact_anchor(page, text)
+        if not a or is_dead_href(a[1]):
+            return ""
+        return self._get(sess, resolve(a[1]), min_gap=gap)
+
+    def _do_sell_repair(self, sess, page, meet_url):
+        """卖装 + 修装完整路线（不写日志, 仅更新状态栏）:
+        城内地图→铁匠铺→铁匠→装备出售→一键卖出白装
+          · 有装备可卖: 结果页含「一键卖出成功」且有「返回游戏」→ 点「返回游戏」
+          · 无装备可卖: 结果页「暂无可出售的装备！」+「返回」→ 点「返回」回装备出售页 → 再点「返回游戏」
+        再点 铁匠→修理装备→一键修理装备；最后不管当前页, 直接访问遇怪URL。
+        返回 (最终页面, 是否走完)。"""
+        p = page or ""
+        # 先回到城内地图
+        if not find_exact_anchor(p, "城内地图"):
+            np = self._click_link(sess, p, "返回游戏")
+            if np:
+                p = np
+        if not find_exact_anchor(p, "城内地图"):
+            np = self._get(sess, self.url, min_gap=0.5)
+            if np:
+                p = np
+        np = self._click_link(sess, p, "城内地图")
+        if np:
+            p = np
+
+        ok = True
+        for text in ("铁匠铺", "铁匠", "装备出售", "一键卖出白装"):
+            if not self.running:
+                return "", False
+            np = self._click_link(sess, p, text)
+            if not np:
+                self._emit("卖装/修装中断·缺「%s」" % text)
+                ok = False
+                break
+            p = np
+
+        if ok and self.running:
+            txt = page_text(p)
+            if "暂无可出售的装备" in txt:
+                # 点「返回」回到「装备出售」页(比结果页多一步), 然后点「返回游戏」
+                np = self._click_link(sess, p, "返回")
+                if np:
+                    p = np
+                np = self._click_link(sess, p, "返回游戏")
+                if not np:
+                    self._emit("卖装/修装中断·无可卖装备后无返回游戏")
+                    ok = False
+                else:
+                    p = np
+            else:
+                # 有装备卖出: 结果页含「一键卖出成功」+「返回游戏」
+                np = self._click_link(sess, p, "返回游戏")
+                if not np:
+                    self._emit("卖装/修装中断·卖装后无返回游戏")
+                    ok = False
+                else:
+                    p = np
+
+        if ok and self.running:
+            # 修装: 返回游戏后点「铁匠」→「修理装备」→「一键修理装备」
+            if not find_exact_anchor(p, "铁匠"):
+                np = self._click_link(sess, p, "城内地图")
+                if np:
+                    p = np
+            for text in ("铁匠", "修理装备", "一键修理装备"):
+                if not self.running:
+                    return "", False
+                np = self._click_link(sess, p, text)
+                if not np:
+                    self._emit("卖装/修装中断·缺「%s」" % text)
+                    ok = False
+                    break
+                p = np
+
+        self._emit("卖装/修装完成·回遇怪URL" if ok else "卖装/修装中断·回遇怪URL")
+        final = self._get(sess, meet_url, min_gap=0.5)
+        return final, ok
 
     def _use_potion(self, sess, page):
         """不启用万能药时直接返回, 不消耗任何药。"""
@@ -1215,18 +1298,23 @@ class GuashuaWorker(QThread):
         sess = new_session()
         target = int(self.cfg.get("target") or 0)
         monster = (self.cfg.get("monster") or "").strip()
-        repair_url = (self.cfg.get("repairUrl") or "").strip()
+        # 遇怪URL: 优先用户输入, 留空则用系统识别的用户URL
+        meet_url_input = (self.cfg.get("meetUrl") or "").strip()
+        meet_url = meet_url_input or self.url
+        custom_meet = bool(meet_url_input)
         repair_min = float(self.cfg.get("repairMin") or 0)
-        repair_on = bool(self.cfg.get("repairOn")) and bool(repair_url) and repair_min > 0
+        repair_on = bool(self.cfg.get("repairOn")) and repair_min > 0
         self.last_repair = time.time()
         try:
-            cur = self.url
-            # 入口: 先点一次「返回游戏」回到地图
+            cur = meet_url
+            # 入口: 填了遇怪URL则直接进入, 避免「返回游戏」把它带离遇怪页;
+            # 不填则与旧版完全一致: 先点一次「返回游戏」回到地图
             page = self._get(sess, cur)
-            back = find_exact_anchor(page, "返回游戏")
-            if back and not is_dead_href(back[1]):
-                cur = resolve(back[1])
-                page = self._get(sess, cur)
+            if not custom_meet:
+                back = find_exact_anchor(page, "返回游戏")
+                if back and not is_dead_href(back[1]):
+                    cur = resolve(back[1])
+                    page = self._get(sess, cur)
             self._emit("找怪中")
             while self.running:
                 if target > 0 and self.kills >= target:
@@ -1275,12 +1363,15 @@ class GuashuaWorker(QThread):
                         cur = resolve(back[1])
                         page = self._get(sess, cur)
                         continue
-                # 5) 按修装间隔直接访问修装URL（不做铁匠铺兜底）
+                # 5) 按间隔执行「卖装/修装」, 完成后直接访问遇怪URL
                 if repair_on and time.time() - self.last_repair >= repair_min * 60:
-                    self._emit("修装中")
-                    self._get(sess, repair_url)
+                    self._emit("卖装/修装中")
+                    np, _ok = self._do_sell_repair(sess, page, meet_url)
                     self.last_repair = time.time()
-                    page = self._get(sess, cur)
+                    if not self.running:
+                        break
+                    cur = meet_url
+                    page = np if np else self._get(sess, meet_url)
                     continue
                 # 6) 地图页: 模糊匹配怪物名, 点怪开打
                 ml = find_monster_link(page, monster)
@@ -1290,10 +1381,13 @@ class GuashuaWorker(QThread):
                     page = self._get(sess, cur)
                     continue
                 # 7) 没找到怪 → 一直刷新页面（与攻击共用攻击频率）
+                #    优先点页面「刷新」; 没有则重访遇怪URL换新链接
                 self._emit("刷新找怪")
                 rf = find_exact_anchor(page, "刷新")
                 if rf and not is_dead_href(rf[1]):
                     cur = resolve(rf[1])
+                elif custom_meet:
+                    cur = meet_url
                 page = self._get(sess, cur)
         finally:
             self.running = False
@@ -1302,7 +1396,7 @@ class GuashuaWorker(QThread):
 
 
 class GuashuaDlg(QDialog):
-    """挂刷辅助弹框：统计击杀面板 + 5 项配置 + 修装间隔 + 开始/停止。"""
+    """挂刷辅助弹框：统计击杀面板 + 遇怪URL/5 项配置 + 启用卖装/修装间隔 + 开始/停止。"""
     sig_toggle = pyqtSignal(bool)   # True=点开始挂刷, False=请求停止/关闭弹框
     sig_closed = pyqtSignal()
 
@@ -1311,13 +1405,13 @@ class GuashuaDlg(QDialog):
         self.name = name
         self.running = False
         self.setWindowTitle("挂刷辅助 · %s" % name)
-        self.resize(560, 600)
+        self.resize(560, 640)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(9)
 
         t = QLabel("挂刷辅助 · %s" % name); t.setObjectName("dlgtitle"); lay.addWidget(t)
-        d = QLabel("页面地址直接读取识别用户的URL · 每号独立保存上次配置 · 统计击杀不写日志")
+        d = QLabel("遇怪URL不填默认获取识别URL · 每号独立保存上次配置 · 统计击杀不写日志")
         d.setObjectName("dlgnote"); lay.addWidget(d)
 
         # 统计击杀面板
@@ -1333,6 +1427,8 @@ class GuashuaDlg(QDialog):
         note.setWordWrap(True); lay.addWidget(note)
 
         # 配置项
+        self.ed_meet = QLineEdit()
+        self.ed_meet.setPlaceholderText("城市中走到有怪的URL，不填默认获取识别URL")
         self.ed_monster = QLineEdit(); self.ed_monster.setPlaceholderText("输入怪物名称（模糊匹配）")
         self.ed_rate = QLineEdit(); self.ed_rate.setPlaceholderText("攻击与页面刷新统一间隔（ms，如 500）")
         self.ed_target = QLineEdit(); self.ed_target.setPlaceholderText("杀够停止挂刷，不填一直击杀")
@@ -1343,6 +1439,7 @@ class GuashuaDlg(QDialog):
             r.addWidget(lb); r.addWidget(widget, 1)
             lay.addLayout(r)
 
+        add_row("遇怪URL", self.ed_meet)
         add_row("怪物名称", self.ed_monster)
         add_row("攻击频率", self.ed_rate)
         add_row("击杀数量", self.ed_target)
@@ -1353,17 +1450,13 @@ class GuashuaDlg(QDialog):
         rp.addWidget(self.ck_potion); rp.addWidget(self.ed_potion, 1)
         lay.addLayout(rp)
 
-        self.ck_repair = QCheckBox("启用修装")
-        self.ed_repair = QLineEdit(); self.ed_repair.setPlaceholderText("输入修装地址，直接调用")
-        rr = QHBoxLayout(); rr.setSpacing(8)
-        rr.addWidget(self.ck_repair); rr.addWidget(self.ed_repair, 1)
+        self.ck_repair = QCheckBox("启用卖装/修装（每隔")
+        self.ed_repair_min = QLineEdit(); self.ed_repair_min.setFixedWidth(70)
+        self.ed_repair_min.setPlaceholderText("分钟")
+        rr = QHBoxLayout(); rr.setSpacing(6)
+        rr.addWidget(self.ck_repair); rr.addWidget(self.ed_repair_min)
+        rr.addWidget(QLabel("分钟）")); rr.addStretch(1)
         lay.addLayout(rr)
-
-        self.ed_repair_min = QLineEdit(); self.ed_repair_min.setPlaceholderText("修装间隔(分钟)，如 5")
-        rm = QHBoxLayout(); rm.setSpacing(8)
-        lb = QLabel(""); lb.setFixedWidth(100)
-        rm.addWidget(lb); rm.addWidget(self.ed_repair_min, 1)
-        lay.addLayout(rm)
 
         self.warn = QLabel("运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效")
         self.warn.setObjectName("gswarn"); self.warn.setWordWrap(True)
@@ -1376,25 +1469,25 @@ class GuashuaDlg(QDialog):
         btns.addStretch(1); btns.addWidget(self.btn_close); btns.addWidget(self.btn_toggle)
         lay.addLayout(btns)
 
-        # 加载上次配置
+        # 加载上次配置（兼容旧配置里已废弃的 repairUrl，忽略即可）
+        self.ed_meet.setText(str(cfg.get("meetUrl") or ""))
         self.ed_monster.setText(str(cfg.get("monster") or ""))
         self.ed_rate.setText(str(cfg.get("rate") or ""))
         self.ed_target.setText(str(cfg.get("target") or ""))
         self.ck_potion.setChecked(bool(cfg.get("potionOn")))
         self.ed_potion.setText(str(cfg.get("potion") or ""))
         self.ck_repair.setChecked(bool(cfg.get("repairOn")))
-        self.ed_repair.setText(str(cfg.get("repairUrl") or ""))
         self.ed_repair_min.setText(str(cfg.get("repairMin") or ""))
 
     def read_cfg(self):
         return {
+            "meetUrl": self.ed_meet.text().strip(),
             "monster": self.ed_monster.text().strip(),
             "rate": self.ed_rate.text().strip(),
             "target": self.ed_target.text().strip(),
             "potionOn": self.ck_potion.isChecked(),
             "potion": self.ed_potion.text().strip(),
             "repairOn": self.ck_repair.isChecked(),
-            "repairUrl": self.ed_repair.text().strip(),
             "repairMin": self.ed_repair_min.text().strip(),
         }
 
@@ -2013,6 +2106,9 @@ class MainWindow(QMainWindow):
             dlg.set_running(False)
             return
         cfg = dlg.read_cfg()
+        if cfg["meetUrl"] and not cfg["meetUrl"].startswith(("http://", "https://")):
+            QMessageBox.warning(dlg, "提示", "遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL")
+            return
         if not cfg["monster"]:
             QMessageBox.warning(dlg, "提示", "请输入怪物名称")
             return
@@ -2036,15 +2132,12 @@ class MainWindow(QMainWindow):
         else:
             cfg["target"] = 0
         if cfg["repairOn"]:
-            if not cfg["repairUrl"]:
-                QMessageBox.warning(dlg, "提示", "启用修装时请输入修装地址")
-                return
             try:
                 cfg["repairMin"] = float(cfg["repairMin"])
                 if cfg["repairMin"] <= 0:
                     raise ValueError()
             except ValueError:
-                QMessageBox.warning(dlg, "提示", "请输入有效的修装间隔（分钟）")
+                QMessageBox.warning(dlg, "提示", "启用卖装/修装时请输入有效的间隔（分钟）")
                 return
         else:
             cfg["repairMin"] = 0
