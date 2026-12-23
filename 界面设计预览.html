@@ -3,103 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>账号物品整理 1.0 · 界面设计预览</title>
+<title>账号物品整理 1.0 · 界面预览（与程序一致）</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background:#0d0f13; color:#d7dae0; font-size:13px; padding:24px; line-height:1.5; }
-  .win { max-width:1200px; margin:0 auto; background:#14161b; border:1px solid #2a2e37; border-radius:12px; overflow:hidden; position:relative; }
+  body { font-family: 'Microsoft YaHei','PingFang SC',sans-serif; background:#0d0f13; color:#d7dae0; font-size:13px; padding:20px; line-height:1.5; }
+  .win { max-width:1320px; margin:0 auto; background:#14161b; border:1px solid #2a2e37; border-radius:12px; overflow:hidden; position:relative; }
   .titlebar { background:#1a1d24; padding:9px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #2a2e37; }
   .dot { width:11px; height:11px; border-radius:50%; display:inline-block; }
   .dot.r{background:#c95c5c}.dot.y{background:#c9a45c}.dot.g{background:#5c9c6c}
   .titlebar .t { margin-left:8px; color:#9aa2b1; font-size:12px; }
   .card { background:#1c1f26; border:1px solid #2a2e37; border-radius:10px; }
-  .head { margin:14px 16px 0; padding:14px 18px; display:flex; align-items:center; }
+  .sec { max-width:1320px; margin:0 auto 10px; color:#6c7383; font-size:12px; display:flex; align-items:center; gap:8px;}
+  .sec b{color:#c2c8d4;font-size:14px}
+
+  .head { margin:14px 16px 0; padding:12px 18px; display:flex; align-items:center; }
   .brand { font-size:19px; font-weight:700; color:#e8eaee; }
   .brandsub { color:#6c7383; font-size:11px; margin-top:2px; }
   .btn { background:#262b35; color:#d7dae0; border:1px solid #333947; border-radius:6px; padding:6px 14px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .btn:hover{background:#303641}
   .btn.primary{background:#2f7d5c;border-color:#3a9d72;color:#fff}
+  .btn.danger{background:#3a2326;border-color:#5c3539;color:#e08a8a}
   .btn.ghost{background:#20242c}
   .spacer{flex:1}
-  .chip{font-size:11px;color:#6c7383;border:1px solid #333947;border-radius:5px;padding:3px 9px}
 
-  .toprow { margin:12px 16px 0; padding:11px 14px; display:flex; align-items:center; gap:14px; }
+  .toprow { margin:12px 16px 0; padding:10px 14px; display:flex; align-items:center; gap:12px; }
   .toprow label{color:#9aa2b1;font-size:12px;white-space:nowrap}
-  .inp { background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:7px 10px; color:#d7dae0; font-size:12px; flex:1; min-width:180px; }
-  .inp.ph{color:#565d6b}
+  .inp { background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:7px 10px; color:#d7dae0; font-size:12px; flex:1; min-width:160px; }
+  .inp::placeholder{color:#565d6b}
   .urlwrap { display:flex; align-items:center; gap:10px; flex:1; min-width:0; }
-
   .viewtabs { display:flex; gap:4px; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:4px; flex-shrink:0; }
   .vtab { padding:7px 20px; border-radius:6px; font-size:12px; color:#9aa2b1; cursor:pointer; text-align:center; }
   .vtab.act { background:#26313d; color:#e8eaee; }
 
-  .main { display:flex; gap:12px; margin:12px 16px 16px; min-height:560px; }
-  .left { width:250px; flex-shrink:0; padding:12px; display:flex; flex-direction:column; }
-  .left h3 { font-size:13px; color:#c2c8d4; margin-bottom:10px; font-weight:600; }
-  .acct { padding:10px 11px; border-radius:7px; margin-bottom:6px; border:1px solid transparent; }
+  .main { display:flex; gap:12px; margin:12px 16px 16px; height:680px; }
+  .left { width:380px; flex-shrink:0; padding:12px; display:flex; flex-direction:column; }
+  .left h3 { font-size:13px; color:#c2c8d4; margin-bottom:8px; font-weight:600; }
+  .acct { padding:9px 11px; border-radius:7px; margin-bottom:4px; border:1px solid transparent; cursor:pointer; min-height:62px; }
   .acct.sel { background:#26313d; border-color:#34485a; }
-  .acct .nm { color:#e8eaee; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; }
-  .acct .meta { color:#6c7383; font-size:11px; margin-top:4px; }
-  .tag { font-size:10px; padding:1px 7px; border-radius:9px; }
-  .tag.ok { background:#1e3a2c; color:#5fc08a; }
+  .acct:hover:not(.sel){background:#20262f}
+  .acct .l1 { font-size:12.5px; line-height:1.7; }
+  .acct .l2 { font-size:11px; color:#6c7383; line-height:1.7; margin-top:2px; }
   .left .foot { margin-top:auto; display:flex; gap:8px; }
   .left .foot .btn { flex:1; text-align:center; padding:7px 4px; }
 
-  .right { flex:1; padding:14px 16px; display:flex; flex-direction:column; gap:12px; min-width:0; }
-  .kpis { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px; }
-  .kpi { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:12px 14px; }
+  .right { flex:1; padding:12px 14px; display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
+  #view-sum .right { height:100%; }
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .kpis.four { grid-template-columns:repeat(4,1fr); }
+  .kpi { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:10px 13px; }
   .kpi.click { cursor:pointer; }
   .kpi.click:hover { border-color:#3a9d72; }
   .kpi .lb { color:#6c7383; font-size:11px; display:flex; align-items:center; justify-content:space-between; }
   .kpi .lb em { font-style:normal; color:#5b6270; font-size:10px; }
-  .kpi .vl { color:#e8eaee; font-size:22px; font-weight:700; margin-top:3px; }
+  .kpi .vl { color:#e8eaee; font-size:20px; font-weight:700; margin-top:3px; font-variant-numeric:tabular-nums; }
   .kpi .sub { color:#5b6270; font-size:11px; margin-top:2px; }
-  .bar { height:6px; background:#262b35; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar { height:6px; background:#262b35; border-radius:3px; margin-top:7px; overflow:hidden; }
   .bar > i { display:block; height:100%; background:#2f7d5c; border-radius:3px; }
   .bar.warn > i { background:#c9a45c; }
   .bar.hot > i { background:#c95c5c; }
 
   .toolrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .tabs { display:flex; gap:4px; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:4px; }
-  .tab { padding:6px 16px; border-radius:6px; font-size:12px; color:#9aa2b1; cursor:pointer; }
+  .tabs { display:flex; gap:4px; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:4px; flex-shrink:0; }
+  .tab { padding:6px 15px; border-radius:6px; font-size:12px; color:#9aa2b1; cursor:pointer; }
   .tab.act { background:#26313d; color:#e8eaee; }
-  .tab .cnt { font-size:10px; color:#6c7383; margin-left:5px; }
   .search { background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:7px 10px; color:#d7dae0; font-size:12px; width:230px; }
-  .search::placeholder{color:#565d6b}
 
-  .tblwrap { border:1px solid #2a2e37; border-radius:8px; overflow:hidden; flex:1; }
+  .tblwrap { border:1px solid #2a2e37; border-radius:8px; overflow:auto; flex:1; }
   table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
-  thead th { background:#1a1d24; color:#8b93a3; font-weight:500; text-align:left; padding:9px 14px; border-bottom:1px solid #2a2e37; }
-  tbody td { padding:8px 14px; border-bottom:1px solid #21252d; color:#c7ccd6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  thead th { background:#1a1d24; color:#8b93a3; font-weight:500; text-align:left; padding:0 12px; height:34px; border-bottom:1px solid #2a2e37; position:sticky; top:0; z-index:1; }
+  tbody td { padding:0 12px; height:34px; line-height:34px; border-bottom:1px solid #21252d; color:#c7ccd6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   tbody tr:hover { background:#1f242c; }
   td.no { color:#5b6270; }
-  td.qty { color:#d9b96c; text-align:right; font-variant-numeric:tabular-nums; }
-  td.mark { color:#8b93a3; }
-  .mk { font-size:10px; color:#7fb8e8; background:#1c2c3a; padding:1px 6px; border-radius:4px; }
-  .mk.b { color:#c9a4e8; background:#2a2038; }
-  .src { font-size:10px; color:#7fb8e8; background:#1c2c3a; padding:1px 6px; border-radius:4px; margin-right:4px; display:inline-block; }
+  td.cat { color:#5fc08a; }
+  td.qty { color:#d9b96c; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+  .src { font-size:10px; color:#7fb8e8; background:#1c2c3a; padding:2px 6px; border-radius:4px; margin-right:4px; display:inline-block; line-height:1.4; }
   .src b { color:#d9b96c; font-weight:500; }
-  .gift { white-space:normal; line-height:2; }
-  .gift-to { font-size:11px; color:#7fb8e8; background:#1c2c3a; border:1px solid #2a4256; padding:2px 9px; border-radius:5px; margin-right:5px; display:inline-block; cursor:pointer; }
+  td.srcs { white-space:normal; line-height:2.1; padding:3px 12px; }
+  .gift-to { font-size:11px; color:#7fb8e8; background:#1c2c3a; border:1px solid #2a4256; padding:2px 9px; border-radius:5px; margin-right:5px; display:inline-block; cursor:pointer; line-height:1.6; }
   .gift-to:hover { background:#264058; border-color:#3a6a8c; color:#a9d2f0; }
-  .masked{display:none}
-  .sec { max-width:1200px; margin:0 auto 10px; color:#6c7383; font-size:12px; display:flex; align-items:center; gap:8px;}
-  .sec b{color:#c2c8d4;font-size:14px}
+  td.gift { white-space:normal; line-height:2.2; padding:3px 12px; }
+  .logline { color:#5fc08a; font-size:11px; min-height:16px; }
 
-  .mask { position:absolute; inset:0; background:rgba(4,6,9,.72); align-items:center; justify-content:center; z-index:20; }
+  .logpanel { width:200px; flex-shrink:0; padding:10px; display:flex; flex-direction:column; }
+  .logpanel h3 { font-size:12px; color:#c2c8d4; margin-bottom:8px; font-weight:600; }
+  .logbox { flex:1; background:#10131a; border:1px solid #2f3542; border-radius:6px; padding:8px; color:#9fb0a6; font-family:Consolas,monospace; font-size:10.5px; line-height:1.7; overflow:auto; white-space:pre-wrap; word-break:break-all; }
+  .logpanel .btn { margin-top:8px; width:100%; }
+
+  .masked{display:none}
+  .mask { position:fixed; inset:0; background:rgba(4,6,9,.72); align-items:center; justify-content:center; z-index:20; }
   .mask:not(.masked){display:flex}
-  td.srcs { white-space:normal; overflow:visible; line-height:1.9; }
-  .modal { background:#191c23; border:1px solid #333947; border-radius:12px; width:560px; max-width:90%; padding:18px 20px; }
+  .modal { background:#191c23; border:1px solid #333947; border-radius:12px; padding:18px 20px; }
   .modal h3 { font-size:15px; color:#e8eaee; font-weight:600; margin-bottom:4px; }
   .modal .desc { color:#6c7383; font-size:11px; margin-bottom:14px; }
   .modal table { font-size:12px; }
-  .modal th { padding:8px 12px; }
-  .modal td { padding:8px 12px; }
+  .modal th { padding:0 12px; height:30px; }
+  .modal td { padding:0 12px; height:34px; color:#c7ccd6; }
   .modal .close { margin-top:16px; text-align:right; }
+
+  /* 挂刷辅助弹框 */
+  .modal.gs { width:540px; max-height:90vh; overflow:auto; }
+  .gs-stat { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .gs-cell { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:8px 10px; text-align:center; }
+  .gs-cell .lb { color:#6c7383; font-size:11px; }
+  .gs-cell .vl { color:#e8eaee; font-size:18px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .gs-cell .vl.on { color:#5fc08a; font-size:14px; }
+  .gs-cell .vl.off { color:#9aa2b1; font-size:14px; }
+  .gs-note { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:9px 11px; color:#8b93a3; font-size:11px; line-height:1.7; margin-bottom:11px; }
+  .gs-note b { color:#c2c8d4; }
+  .gs-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .gs-row label { color:#9aa2b1; font-size:12px; width:100px; flex-shrink:0; }
+  .gs-row .inp { flex:1; min-width:0; }
+  .gs-row .ck { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .gs-row .ck input { accent-color:#2f7d5c; width:14px; height:14px; }
+  .gs-warn { color:#d9b96c; font-size:11px; background:#2a2419; border:1px solid #4a3e28; border-radius:7px; padding:7px 10px; margin-top:9px; }
+  .gs-warn.masked { display:none; }
 </style>
 </head>
 <body>
 
-<div class="sec"><b>界面设计预览</b> · 账号物品整理 1.0 · 顶层 tab 与 URL 同行；点 KPI 看明细；分类只留道具/药品/宝石</div>
+<div class="sec"><b>界面预览</b> · 账号物品整理 1.0 · 已与当前程序页面保持一致（汇总读取全部按钮 / 账号列表负重+完整时间+三色 / 右侧赠送日志 / 统一行高 / KPI明细弹框）</div>
 
 <div class="win">
   <div class="titlebar">
@@ -113,7 +135,7 @@
       <div class="brandsub">v1.0 · 多账号背包物品查看（负重 / 银贝 / 铜贝 / 道具 / 药品 / 宝石）</div>
     </div>
     <div class="spacer"></div>
-    <span class="chip">更新日志</span>
+    <button class="btn">v1.0</button>
   </div>
 
   <div class="toprow card">
@@ -123,35 +145,36 @@
     </div>
     <div class="urlwrap">
       <label>用户URL</label>
-      <div class="inp ph">粘贴该账号的任意游戏页面URL（状态页 / 地图页均可）</div>
+      <input class="inp" placeholder="粘贴该账号的任意游戏页面URL（状态页 / 地图页均可）">
       <button class="btn primary">识别并添加</button>
-      <button class="btn">删除账号</button>
+      <button class="btn danger">删除账号</button>
+      <button class="btn ghost" id="btn-gs">挂刷辅助</button>
     </div>
   </div>
 
   <!-- ===== 汇总视图 ===== -->
   <div id="view-sum">
     <div class="main" style="display:block">
-      <div class="right card" style="padding:14px 16px">
-        <div class="kpis" style="grid-template-columns:1fr 1fr 1fr 1fr">
+      <div class="right card" style="padding:12px 14px">
+        <div class="kpis four">
           <div class="kpi">
             <div class="lb">已读取账号</div>
-            <div class="vl">3</div>
-            <div class="sub">共 3 个账号</div>
+            <div class="vl" id="k-acc">0</div>
+            <div class="sub" id="k-acc-sub">共 0 个账号</div>
           </div>
           <div class="kpi click" data-detail="weight">
             <div class="lb">负重（各号合计）<em>点击看明细 ›</em></div>
-            <div class="vl">35,793 <span style="font-size:13px;color:#6c7383">/ 45,000</span></div>
-            <div class="bar warn"><i style="width:79.5%"></i></div>
+            <div class="vl" id="k-w">0 / 0</div>
+            <div class="bar warn" id="k-w-bar"><i style="width:0%"></i></div>
           </div>
           <div class="kpi click" data-detail="silver">
             <div class="lb">银贝合计<em>点击看明细 ›</em></div>
-            <div class="vl">38,808</div>
+            <div class="vl" id="k-s">0</div>
             <div class="sub">&nbsp;</div>
           </div>
           <div class="kpi click" data-detail="copper">
             <div class="lb">铜贝合计<em>点击看明细 ›</em></div>
-            <div class="vl">31,859,289</div>
+            <div class="vl" id="k-c">0</div>
             <div class="sub">&nbsp;</div>
           </div>
         </div>
@@ -162,32 +185,20 @@
             <div class="tab" data-cat="药品">药品</div>
             <div class="tab" data-cat="宝石">宝石</div>
           </div>
-          <input class="search" id="search-sum" placeholder="模糊搜索：物品名 / 账号 / 分类…">
+          <button class="btn primary" id="read-all">读取全部账号数据</button>
+          <input class="search" id="search-sum" placeholder="模糊搜索：物品名 / 账号 / 标记…">
           <div class="spacer"></div>
           <button class="btn ghost">导出 CSV</button>
         </div>
 
         <div class="tblwrap">
           <table id="tbl-sum">
-            <colgroup><col style="width:46px"><col style="width:210px"><col style="width:58px"><col style="width:92px"><col></colgroup>
+            <colgroup><col style="width:72px"><col style="width:210px"><col style="width:58px"><col style="width:92px"><col></colgroup>
             <thead><tr><th>#</th><th>物品名称</th><th>分类</th><th style="text-align:right">数量合计</th><th>来源账号（该号数量）</th></tr></thead>
-            <tbody>
-              <tr data-cat="道具" data-key="龙泉水 道具 周瑜"><td class="no">1</td><td>龙泉水</td><td>道具</td><td class="qty">×216</td><td class="mark srcs"><span class="src">周瑜 <b>×216</b></span></td></tr>
-              <tr data-cat="道具" data-key="引路蜂 道具 周瑜 荷叶"><td class="no">2</td><td>引路蜂</td><td>道具</td><td class="qty">×306</td><td class="mark srcs"><span class="src">周瑜 <b>×211</b></span><span class="src">荷叶 <b>×95</b></span></td></tr>
-              <tr data-cat="道具" data-key="附魔石 道具 周瑜 小乔"><td class="no">3</td><td>附魔石</td><td>道具</td><td class="qty">×15</td><td class="mark srcs"><span class="src">周瑜 <b>×8</b></span><span class="src">小乔 <b>×7</b></span></td></tr>
-              <tr data-cat="道具" data-key="乾坤袋 道具 周瑜"><td class="no">4</td><td>乾坤袋</td><td>道具</td><td class="qty">×19</td><td class="mark srcs"><span class="src">周瑜 <b>×19</b></span></td></tr>
-              <tr data-cat="道具" data-key="改名卡 道具 周瑜"><td class="no">5</td><td>改名卡</td><td>道具</td><td class="qty">×2</td><td class="mark srcs"><span class="src">周瑜 <b>×2</b></span></td></tr>
-              <tr data-cat="道具" data-key="新手豪华礼包 道具 周瑜 荷叶"><td class="no">6</td><td>新手豪华礼包</td><td>道具</td><td class="qty">×3</td><td class="mark srcs"><span class="src">周瑜 <b>×1</b></span><span class="src">荷叶 <b>×2</b></span></td></tr>
-              <tr data-cat="道具" data-key="流金锤 道具 周瑜"><td class="no">7</td><td>流金锤</td><td>道具</td><td class="qty">×1</td><td class="mark srcs"><span class="src">周瑜 <b>×1</b></span></td></tr>
-              <tr data-cat="药品" data-key="体力宝 药品 周瑜 小乔 荷叶"><td class="no">8</td><td>体力宝</td><td>药品</td><td class="qty">×71</td><td class="mark srcs"><span class="src">周瑜 <b>×25</b></span><span class="src">小乔 <b>×30</b></span><span class="src">荷叶 <b>×16</b></span></td></tr>
-              <tr data-cat="药品" data-key="万能药 药品 周瑜 小乔"><td class="no">9</td><td>万能药</td><td>药品</td><td class="qty">×350</td><td class="mark srcs"><span class="src">周瑜 <b>×200</b></span><span class="src">小乔 <b>×150</b></span></td></tr>
-              <tr data-cat="药品" data-key="三倍经验卡 药品 周瑜"><td class="no">10</td><td>三倍经验卡(30分钟)</td><td>药品</td><td class="qty">×40</td><td class="mark srcs"><span class="src">周瑜 <b>×40</b></span></td></tr>
-              <tr data-cat="宝石" data-key="龙珠 宝石 周瑜 小乔"><td class="no">11</td><td>龙珠</td><td>宝石</td><td class="qty">×9</td><td class="mark srcs"><span class="src">周瑜 <b>×6</b></span><span class="src">小乔 <b>×3</b></span></td></tr>
-              <tr data-cat="宝石" data-key="经验宝石 宝石 荷叶"><td class="no">12</td><td>经验宝石</td><td>宝石</td><td class="qty">×4</td><td class="mark srcs"><span class="src">荷叶 <b>×4</b></span></td></tr>
-            </tbody>
+            <tbody id="sum-body"></tbody>
           </table>
         </div>
-        <div class="pager" id="sum-status"><span>日志：</span><span style="color:#5fc08a">3 个账号读取完成，共 42 种物品（道具 28 / 药品 10 / 宝石 4）</span></div>
+        <div class="logline" id="sum-log"></div>
       </div>
     </div>
   </div>
@@ -197,18 +208,7 @@
     <div class="main">
       <div class="left card">
         <h3>账号列表</h3>
-        <div class="acct sel">
-          <div class="nm">周瑜 <span class="tag ok">已读取</span></div>
-          <div class="meta">19:02 · 道具34 / 药品7 / 宝石1</div>
-        </div>
-        <div class="acct">
-          <div class="nm">小乔 <span class="tag ok">已读取</span></div>
-          <div class="meta">19:05 · 道具21 / 药品6 / 宝石2</div>
-        </div>
-        <div class="acct">
-          <div class="nm">荷叶 <span class="tag ok">已读取</span></div>
-          <div class="meta">19:07 · 道具18 / 药品5 / 宝石1</div>
-        </div>
+        <div id="acct-list"></div>
         <div class="foot">
           <button class="btn primary">读取本号</button>
           <button class="btn ghost">全部读取</button>
@@ -217,29 +217,29 @@
 
       <div class="right card">
         <div class="kpis">
-          <div class="kpi">
-            <div class="lb">负重 · 周瑜</div>
-            <div class="vl">11,931 <span style="font-size:13px;color:#6c7383">/ 15,000</span></div>
-            <div class="bar"><i style="width:79.5%"></i></div>
-            <div class="sub">占用 79.5%</div>
+          <div class="kpi" id="sk-w">
+            <div class="lb">负重 · <span id="sk-acc-name">—</span></div>
+            <div class="vl" id="sk-w-v">— / —</div>
+            <div class="bar" id="sk-w-bar"><i style="width:0%"></i></div>
+            <div class="sub" id="sk-w-sub">&nbsp;</div>
           </div>
           <div class="kpi">
             <div class="lb">银贝</div>
-            <div class="vl">12,936</div>
+            <div class="vl" id="sk-s">—</div>
             <div class="sub">&nbsp;</div>
           </div>
           <div class="kpi">
             <div class="lb">铜贝</div>
-            <div class="vl">10,619,763</div>
+            <div class="vl" id="sk-c">—</div>
             <div class="sub">&nbsp;</div>
           </div>
         </div>
 
         <div class="toolrow">
           <div class="tabs" id="single-tabs">
-            <div class="tab act" data-cat="道具">道具 <span class="cnt">34</span></div>
-            <div class="tab" data-cat="药品">药品 <span class="cnt">7</span></div>
-            <div class="tab" data-cat="宝石">宝石 <span class="cnt">1</span></div>
+            <div class="tab act" data-cat="道具">道具</div>
+            <div class="tab" data-cat="药品">药品</div>
+            <div class="tab" data-cat="宝石">宝石</div>
           </div>
           <input class="search" id="search-single" placeholder="模糊搜索：物品名 / 标记…">
           <div class="spacer"></div>
@@ -248,138 +248,363 @@
 
         <div class="tblwrap">
           <table id="tbl-single">
-            <colgroup><col style="width:52px"><col style="width:150px"><col style="width:80px"><col></colgroup>
-            <thead><tr><th>#</th><th>物品名称</th><th style="text-align:right">数量</th><th>赠送给（点击填数量）</th></tr></thead>
-            <tbody>
-              <tr data-cat="道具" data-key="新手豪华礼包 道具"><td class="no">1</td><td>新手豪华礼包</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="龙泉水 道具"><td class="no">2</td><td>龙泉水</td><td class="qty">×216</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="附魔石 道具"><td class="no">3</td><td>附魔石</td><td class="qty">×8</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="改名卡 道具"><td class="no">4</td><td>改名卡</td><td class="qty">×2</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="引路蜂 道具"><td class="no">5</td><td>引路蜂</td><td class="qty">×211</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="流金锤 道具"><td class="no">6</td><td>流金锤</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="乾坤袋 道具"><td class="no">7</td><td>乾坤袋</td><td class="qty">×19</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="马 道具"><td class="no">8</td><td>马</td><td class="qty">×1305</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="卡里的信件 道具"><td class="no">9</td><td>卡里的信件</td><td class="qty">×1</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-              <tr data-cat="道具" data-key="到 道具"><td class="no">10</td><td>到</td><td class="qty">×20</td><td class="gift"><span class="gift-to" data-acct="小乔">小乔</span><span class="gift-to" data-acct="荷叶">荷叶</span></td></tr>
-            </tbody>
+            <colgroup id="single-cols"><col style="width:72px"><col style="width:180px"><col style="width:58px"><col style="width:90px"><col></colgroup>
+            <thead><tr id="single-head"><th>#</th><th>物品名称</th><th>分类</th><th style="text-align:right">数量</th><th>赠送给（点击填数量）</th></tr></thead>
+            <tbody id="single-body"></tbody>
           </table>
         </div>
-        <div class="pager"><span>日志：</span><span style="color:#5fc08a">19:02:44 周瑜 读取完成 — 道具 4 页 / 药品 1 页 / 宝石 1 页，已合并</span></div>
+        <div class="logline" id="single-log"></div>
+      </div>
+
+      <div class="logpanel card">
+        <h3 id="log-title">赠送日志</h3>
+        <div class="logbox" id="log-box"></div>
+        <button class="btn" id="log-clear">清空日志</button>
       </div>
     </div>
   </div>
 
-  <!-- ===== 明细弹框（汇总视图 KPI） ===== -->
+  <!-- ===== 明细弹框（汇总 KPI） ===== -->
   <div class="mask masked" id="mask">
-    <div class="modal">
+    <div class="modal" style="width:460px">
       <h3 id="m-title">负重明细</h3>
       <div class="desc" id="m-desc">各账号当前值与上限</div>
-      <table id="m-table">
-        <thead><tr id="m-head"></tr></thead>
-        <tbody id="m-body"></tbody>
-      </table>
+      <table><thead><tr id="m-head"></tr></thead><tbody id="m-body"></tbody></table>
       <div class="close"><button class="btn" id="m-close">关闭</button></div>
     </div>
   </div>
 
-  <!-- ===== 赠送数量弹框（单独账号视图） ===== -->
+  <!-- ===== 赠送数量弹框（单独账号） ===== -->
   <div class="mask masked" id="gift-mask">
     <div class="modal" style="width:400px">
-      <h3 id="gift-title">赠送给 小乔</h3>
-      <div class="desc" id="gift-desc">物品：龙泉水　当前持有 ×216</div>
+      <h3 id="gift-title">赠送给 X</h3>
+      <div class="desc" id="gift-desc">物品：—　当前持有 ×—</div>
       <div style="display:flex;align-items:center;gap:10px;margin:16px 0 6px;">
         <label style="color:#9aa2b1;font-size:12px;white-space:nowrap">赠送数量</label>
         <input class="inp" id="gift-qty" type="number" min="1" max="1000" value="1" style="flex:1;min-width:0">
-        <span style="color:#5b6270;font-size:11px;white-space:nowrap">范围 1–1000</span>
+        <span style="color:#5b6270;font-size:11px;white-space:nowrap" id="gift-range">范围 1–1000</span>
       </div>
-      <div id="gift-err" class="masked" style="color:#c95c5c;font-size:11px;margin-top:2px">请输入 1 到 1000 之间的整数</div>
+      <div id="gift-err" class="masked" style="color:#c95c5c;font-size:11px;margin-top:2px">请输入有效数量</div>
       <div class="close"><button class="btn" id="gift-cancel">取消</button><button class="btn primary" id="gift-ok" style="margin-left:8px">确认</button></div>
+    </div>
+  </div>
+
+  <!-- ===== 挂刷辅助弹框 ===== -->
+  <div class="mask masked" id="gs-mask">
+    <div class="modal gs">
+      <h3>挂刷辅助 · <span id="gs-acct" style="color:#d9b96c">—</span></h3>
+      <div class="desc">页面地址直接读取识别用户的URL · 每号独立保存上次配置 · 统计击杀不写日志</div>
+
+      <div class="gs-stat">
+        <div class="gs-cell"><div class="lb">状态</div><div class="vl off" id="gs-st">未运行</div></div>
+        <div class="gs-cell"><div class="lb">本次击杀</div><div class="vl" id="gs-kills">0</div></div>
+        <div class="gs-cell"><div class="lb">目标 / 时长</div><div class="vl" id="gs-goal" style="font-size:14px">— / 00:00</div></div>
+      </div>
+
+      <div class="gs-note">
+        <b>挂刷辅助功能说明：</b>只需要输入修装地址，页面地址直接读取识别用户的URL。需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
+        <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
+      </div>
+
+      <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
+      <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="1" placeholder="攻击频率（ms）"></div>
+      <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
+      <div class="gs-row">
+        <label class="ck"><input type="checkbox" id="gs-potion-ck">启用万能药</label>
+        <input class="inp" id="gs-potion" placeholder="输入触发使用的状态">
+      </div>
+      <div class="gs-row">
+        <label class="ck"><input type="checkbox" id="gs-repair-ck">启用修装</label>
+        <input class="inp" id="gs-repair" placeholder="输入修装地址，直接调用">
+      </div>
+      <div class="gs-row" style="padding-left:108px"><input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" placeholder="修装间隔(分钟)，如 5"></div>
+
+      <div class="gs-warn masked" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
+      <div class="close"><button class="btn" id="gs-close">关闭</button><button class="btn primary" id="gs-toggle" style="margin-left:8px;min-width:110px">开始挂刷</button></div>
     </div>
   </div>
 
 </div>
 
 <script>
-function bindTabs(tabsId, tableId, searchId){
-  var wrap = document.getElementById(tabsId);
-  var tbl = document.getElementById(tableId);
-  var search = document.getElementById(searchId);
-  var cat = wrap.querySelector('.tab.act').getAttribute('data-cat');
-  function apply(){
-    var terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    tbl.querySelectorAll('tbody tr').forEach(function(tr){
-      var c = tr.getAttribute('data-cat');
-      var key = (tr.getAttribute('data-key')||'').toLowerCase();
-      var ok = (c===cat) && terms.every(function(t){ return key.indexOf(t)>=0; });
-      tr.style.display = ok ? '' : 'none';
-    });
-  }
-  wrap.querySelectorAll('.tab').forEach(function(t){
-    t.addEventListener('click', function(){
-      wrap.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('act'); });
-      t.classList.add('act'); cat = t.getAttribute('data-cat'); apply();
-    });
-  });
-  search.addEventListener('input', apply);
+var BAG = {"沧海桑田": {"meta": {"weight_cur": 10054, "weight_max": 15000, "silver": 2550796, "copper": 31453406}, "tabs": {"道具": [{"name": "附魔石", "qty": 8}, {"name": "引路蜂", "qty": 190}, {"name": "流金锤", "qty": 1}, {"name": "卡里的信件", "qty": 1}, {"name": "改名卡", "qty": 2}, {"name": "地魔之魂", "qty": 1}, {"name": "地魔之血", "qty": 1}, {"name": "觉醒石(绑)", "qty": 9}, {"name": "影魔套装宝箱", "qty": 1}, {"name": "地魔精片", "qty": 1}, {"name": "马", "qty": 1435}, {"name": "玄武的内丹", "qty": 1}, {"name": "正龙泉水", "qty": 562}, {"name": "觉醒石", "qty": 2059}, {"name": "月之祝福", "qty": 1}, {"name": "地魔宫殿指引图", "qty": 1}, {"name": "龙泉水", "qty": 317}, {"name": "天魔荆棘皇冠设计图", "qty": 1}, {"name": "天魔玄夜战铠设计图", "qty": 1}, {"name": "天魔碧玉束腰设计图", "qty": 1}, {"name": "天魔风沙之靴设计图", "qty": 1}, {"name": "天魔惊神指设计图", "qty": 1}, {"name": "随机稀有卡片包", "qty": 103}, {"name": "到", "qty": 160}, {"name": "亡灵军团徽章", "qty": 9}, {"name": "乾坤袋", "qty": 18}, {"name": "195级助战礼包", "qty": 1}, {"name": "虚无宝石", "qty": 50}, {"name": "琥珀", "qty": 31}, {"name": "九天玄叶", "qty": 25}, {"name": "圣柱修复碎片", "qty": 30}, {"name": "幻金矿石碎片", "qty": 30}, {"name": "毁灭之神印记", "qty": 21}, {"name": "魑魅魍魉碎片", "qty": 21}, {"name": "宠物经验丹", "qty": 89}, {"name": "翡翠石", "qty": 2}, {"name": "银龙麟片", "qty": 29}, {"name": "玄铁石", "qty": 1}, {"name": "天然玉", "qty": 21}, {"name": "军团精品功劳红包", "qty": 13}, {"name": "精炼石", "qty": 163}, {"name": "粽绳", "qty": 30}, {"name": "粽叶", "qty": 31}, {"name": "2星装备箱碎片[绑]", "qty": 96}, {"name": "1星装备箱碎片[绑]", "qty": 78}, {"name": "地魔回魂之恋设计图", "qty": 10}, {"name": "魑魅魍魉设计图残叶", "qty": 18}, {"name": "铜钥匙", "qty": 972}, {"name": "军团普通功劳红包", "qty": 13}, {"name": "金钥匙", "qty": 612}, {"name": "黑夜女神印记", "qty": 6}, {"name": "万年朱果", "qty": 21}, {"name": "秘宝碎片(黑铁)", "qty": 8}, {"name": "项圈", "qty": 2}, {"name": "龙城宝箱", "qty": 31}, {"name": "龙城精英宝箱", "qty": 31}, {"name": "雪虎的尖牙", "qty": 6}, {"name": "雪虎的内丹", "qty": 6}, {"name": "雪虎的精魄", "qty": 5}, {"name": "雪虎的利爪", "qty": 3}, {"name": "雪虎之魂", "qty": 1}, {"name": "稀有探秘珍宝箱", "qty": 31}, {"name": "随机精致卡片包", "qty": 1}, {"name": "随机珍贵卡片包", "qty": 2}, {"name": "银钥匙", "qty": 1906}, {"name": "炎龙精魄", "qty": 5}, {"name": "试炼徽记", "qty": 11}, {"name": "史诗印记", "qty": 5}, {"name": "霜龙鳞片", "qty": 1}, {"name": "传说印记", "qty": 4}, {"name": "堕落の羽", "qty": 45}, {"name": "霜龙精魄", "qty": 1}, {"name": "宠物蛋", "qty": 10}, {"name": "烛龙之鳞", "qty": 3}, {"name": "炎龙鳞片", "qty": 4}, {"name": "霜龙鳞片碎片", "qty": 24}, {"name": "烛龙之鳞碎片", "qty": 28}, {"name": "炎龙鳞片碎片", "qty": 41}, {"name": "神秘藏宝图", "qty": 38}, {"name": "秘宝碎片(青铜)", "qty": 4}, {"name": "初级金贝宝箱", "qty": 1}, {"name": "千年朱果", "qty": 6}, {"name": "潜水器", "qty": 301}, {"name": "大地碎片", "qty": 62}, {"name": "冰霜碎片", "qty": 67}, {"name": "烈焰碎片", "qty": 61}, {"name": "风暴碎片", "qty": 68}, {"name": "百银矿石", "qty": 60}, {"name": "铁钥匙", "qty": 25}, {"name": "黑铁勋章碎片", "qty": 138}, {"name": "青铜勋章碎片", "qty": 105}], "药品": [{"name": "三倍经验卡(30分钟)(绑)", "qty": 111}, {"name": "五倍经验卡(30分钟)", "qty": 25}, {"name": "双倍经验卡(30分钟)(绑)", "qty": 20}, {"name": "年糕(绑)", "qty": 22}, {"name": "四倍经验卡(30分钟)", "qty": 40}, {"name": "朗姆酒", "qty": 22}, {"name": "万能药", "qty": 300}, {"name": "体力宝", "qty": 25}, {"name": "神圣药水", "qty": 1000}], "宝石": [{"name": "龙珠", "qty": 2}, {"name": "正龙珠", "qty": 120}]}, "time": "2026-12-20 23:11:06"}, "荷叶": {"meta": {"weight_cur": 12742, "weight_max": 15000, "silver": 3676, "copper": 41493638}, "tabs": {"道具": [{"name": "龙泉水", "qty": 501}, {"name": "附魔石", "qty": 8}, {"name": "引路蜂", "qty": 216}, {"name": "改名卡", "qty": 2}, {"name": "玫瑰花的种子", "qty": 2}, {"name": "红色花朵", "qty": 5}, {"name": "猪肉", "qty": 2}, {"name": "到", "qty": 70}, {"name": "铁矿石", "qty": 34}, {"name": "叛逃的犯人", "qty": 1}, {"name": "被抢走的货物", "qty": 1}, {"name": "流金锤", "qty": 1}, {"name": "蟹肉", "qty": 2}, {"name": "蝙蝠血", "qty": 39}, {"name": "珍贵的内核", "qty": 7}, {"name": "珠光石", "qty": 3}, {"name": "矿石", "qty": 1}, {"name": "烈阳花", "qty": 1}, {"name": "蜥蜴的牙齿", "qty": 2}, {"name": "走私的宝藏", "qty": 12}, {"name": "卡里的信件", "qty": 1}, {"name": "金刚木", "qty": 65}, {"name": "蟹黄", "qty": 49}, {"name": "鲨鱼皮", "qty": 9}, {"name": "宝藏线索", "qty": 18}, {"name": "冥火之鸦心脏", "qty": 1}, {"name": "觉醒石(绑)", "qty": 163}, {"name": "影魔套装宝箱", "qty": 1}, {"name": "麒麟血", "qty": 1}, {"name": "圣水", "qty": 1}, {"name": "岩石傀儡俘虏", "qty": 1}, {"name": "葡萄酒", "qty": 1}, {"name": "地魔之魂", "qty": 1}, {"name": "地魔之血", "qty": 1}, {"name": "黑狗血", "qty": 1}, {"name": "千年寒铁(碎片)", "qty": 2}, {"name": "黑暗印记", "qty": 52}, {"name": "黑暗勋章", "qty": 29}, {"name": "凤凰羽毛", "qty": 37}, {"name": "卷轴", "qty": 41}, {"name": "地魔回魂之恋设计图", "qty": 3}, {"name": "千年寒铁", "qty": 2}, {"name": "185级助战礼包", "qty": 1}, {"name": "马", "qty": 945}, {"name": "魑魅魍魉设计图残叶", "qty": 4}, {"name": "幽影之森的线索", "qty": 2}, {"name": "幽影残片", "qty": 53}, {"name": "黑暗印记碎片", "qty": 4}, {"name": "黑暗勋章碎片", "qty": 1}, {"name": "1星装备箱碎片[绑]", "qty": 2}, {"name": "地魔宫殿指引图", "qty": 1}, {"name": "试炼徽记", "qty": 144}, {"name": "天魔荆棘皇冠设计图", "qty": 1}, {"name": "魑魅魍魉碎片", "qty": 10}, {"name": "毁灭之神印记", "qty": 11}, {"name": "高级项圈", "qty": 30}, {"name": "神秘藏宝图", "qty": 389}, {"name": "海誓の戒碎片", "qty": 266}, {"name": "霜龙鳞片", "qty": 150}, {"name": "霜龙精魄", "qty": 150}, {"name": "烛龙之鳞碎片", "qty": 12}, {"name": "堕落の羽", "qty": 161}, {"name": "千银矿石", "qty": 109}, {"name": "羽毛", "qty": 19}, {"name": "天魔礼盒", "qty": 32}, {"name": "烈焰水晶", "qty": 20}, {"name": "风暴水晶", "qty": 20}, {"name": "大地水晶", "qty": 20}, {"name": "冰霜水晶", "qty": 20}, {"name": "银钥匙", "qty": 1006}, {"name": "铜钥匙", "qty": 3278}, {"name": "金钥匙", "qty": 205}, {"name": "山盟の戒碎片", "qty": 30}, {"name": "炎龙鳞片碎片", "qty": 8}, {"name": "霜龙鳞片碎片", "qty": 50}, {"name": "小功劳券", "qty": 160}, {"name": "黑铁勋章", "qty": 66}, {"name": "觉醒石", "qty": 55}, {"name": "潜水器", "qty": 4}, {"name": "圣柱修复碎片", "qty": 2}, {"name": "大地碎片", "qty": 367}, {"name": "冰霜碎片", "qty": 397}, {"name": "烈焰碎片", "qty": 364}, {"name": "风暴碎片", "qty": 368}, {"name": "正龙泉水", "qty": 75}, {"name": "虚无宝石", "qty": 1}, {"name": "天魔玄夜战铠设计图", "qty": 1}, {"name": "天魔碧玉束腰设计图", "qty": 1}, {"name": "天魔风沙之靴设计图", "qty": 1}, {"name": "天魔惊神指设计图", "qty": 1}, {"name": "地魔碎片", "qty": 15}, {"name": "藏宝图", "qty": 9}, {"name": "黑夜女神印记", "qty": 1}, {"name": "百银矿石", "qty": 118}, {"name": "初级金贝宝箱", "qty": 1}, {"name": "万年朱果", "qty": 1}, {"name": "秘宝碎片(黑铁)", "qty": 3}, {"name": "千年朱果", "qty": 3}, {"name": "铁钥匙", "qty": 212}], "药品": [{"name": "三倍经验卡(30分钟)(绑)", "qty": 80}, {"name": "五倍经验卡(30分钟)", "qty": 20}, {"name": "双倍经验卡(30分钟)(绑)", "qty": 15}, {"name": "年糕(绑)", "qty": 10}, {"name": "回魂草", "qty": 2000}, {"name": "四倍经验卡(30分钟)", "qty": 88}, {"name": "朗姆酒", "qty": 34}, {"name": "万能药", "qty": 300}, {"name": "小经验球", "qty": 238}, {"name": "汤圆", "qty": 11}, {"name": "体力宝", "qty": 25}, {"name": "神圣药水", "qty": 200}], "宝石": [{"name": "龙珠", "qty": 6}, {"name": "正龙珠", "qty": 50}]}, "time": "2026-12-20 23:11:08"}, "秋天": {"meta": {"weight_cur": 17957, "weight_max": 19100, "silver": 1237032, "copper": 31638611}, "tabs": {"道具": [{"name": "龙泉水", "qty": 175}, {"name": "附魔石", "qty": 5}, {"name": "觉醒石(绑)", "qty": 11}, {"name": "改名卡", "qty": 2}, {"name": "飞火流星", "qty": 36}, {"name": "铜钥匙", "qty": 415}, {"name": "银钥匙", "qty": 365}, {"name": "正龙泉水", "qty": 1705}, {"name": "到", "qty": 10}, {"name": "马", "qty": 1360}, {"name": "觉醒石", "qty": 263}, {"name": "金钥匙", "qty": 235}, {"name": "大地碎片", "qty": 1042}, {"name": "冰霜碎片", "qty": 1045}, {"name": "烈焰碎片", "qty": 985}, {"name": "风暴碎片", "qty": 1006}, {"name": "试炼徽记", "qty": 18}, {"name": "黑铁勋章碎片", "qty": 3723}, {"name": "秘宝碎片(黑铁)", "qty": 11}, {"name": "1星装备箱碎片[绑]", "qty": 55}, {"name": "2星装备箱碎片[绑]", "qty": 111}, {"name": "千银矿石", "qty": 67}, {"name": "项圈", "qty": 12}, {"name": "随机稀有卡片包", "qty": 65}, {"name": "195级助战礼包", "qty": 1}, {"name": "青铜勋章碎片", "qty": 2465}, {"name": "秘宝碎片(青铜)", "qty": 11}, {"name": "军团普通功劳红包", "qty": 1}, {"name": "随机普通卡片包", "qty": 70}, {"name": "随机精致卡片包", "qty": 65}, {"name": "潜水器", "qty": 293}, {"name": "圣柱修复碎片", "qty": 30}, {"name": "幻金矿石碎片", "qty": 30}, {"name": "霜龙鳞片碎片", "qty": 87}, {"name": "炎龙鳞片碎片", "qty": 90}, {"name": "炎龙精魄", "qty": 2}, {"name": "史诗印记", "qty": 7}, {"name": "龙城精英宝箱", "qty": 34}, {"name": "随机珍贵卡片包", "qty": 15}, {"name": "烛龙之鳞碎片", "qty": 76}, {"name": "宠物蛋", "qty": 106}, {"name": "传说印记", "qty": 9}, {"name": "稀有探秘珍宝箱", "qty": 32}, {"name": "烛龙之鳞", "qty": 7}, {"name": "毁灭之神印记", "qty": 2}, {"name": "黑夜女神印记", "qty": 4}, {"name": "霜龙精魄", "qty": 2}, {"name": "未知宝箱", "qty": 850}, {"name": "幽影残片", "qty": 35}, {"name": "藏宝图", "qty": 49}, {"name": "海誓の戒碎片", "qty": 25}, {"name": "月之祝福", "qty": 14}, {"name": "羽毛", "qty": 34}, {"name": "凤凰羽毛", "qty": 12}, {"name": "神秘藏宝图", "qty": 324}, {"name": "军团精品功劳红包", "qty": 1}, {"name": "烛龙精魄", "qty": 1}, {"name": "堕落の羽", "qty": 24}, {"name": "百银矿石", "qty": 125}, {"name": "龙城宝箱", "qty": 6}, {"name": "千年朱果", "qty": 8}, {"name": "万年朱果", "qty": 4}, {"name": "炎龙鳞片", "qty": 1}, {"name": "铁钥匙", "qty": 25}, {"name": "魑魅魍魉碎片", "qty": 1}, {"name": "霜龙鳞片", "qty": 1}], "药品": [{"name": "体力宝", "qty": 25}, {"name": "神圣药水", "qty": 1000}, {"name": "年糕(绑)", "qty": 11}, {"name": "万能药", "qty": 711}, {"name": "回魂草", "qty": 58}, {"name": "三倍经验卡(30分钟)(绑)", "qty": 36}, {"name": "朗姆酒", "qty": 98}], "宝石": [{"name": "龙珠", "qty": 6}, {"name": "正龙珠", "qty": 15}]}, "time": "2026-12-20 23:11:10"}, "冬天": {"meta": {"weight_cur": 19378, "weight_max": 21100, "silver": 981653, "copper": 30810715}, "tabs": {"道具": [{"name": "龙泉水", "qty": 160}, {"name": "附魔石", "qty": 5}, {"name": "引路蜂", "qty": 216}, {"name": "藏宝图", "qty": 82}, {"name": "高级项圈", "qty": 3}, {"name": "改名卡", "qty": 2}, {"name": "宠物蛋", "qty": 78}, {"name": "觉醒石(绑)", "qty": 166}, {"name": "神秘藏宝图", "qty": 25}, {"name": "正龙泉水", "qty": 2560}, {"name": "毁灭之神印记", "qty": 32}, {"name": "堕落の羽", "qty": 187}, {"name": "195级助战礼包", "qty": 1}, {"name": "到", "qty": 20}, {"name": "霜龙鳞片", "qty": 132}, {"name": "霜龙精魄", "qty": 157}, {"name": "史诗印记", "qty": 122}, {"name": "炎龙鳞片碎片", "qty": 96}, {"name": "烛龙之鳞碎片", "qty": 91}, {"name": "霜龙鳞片碎片", "qty": 83}, {"name": "炎龙精魄", "qty": 4}, {"name": "传说印记", "qty": 74}, {"name": "凤凰羽毛", "qty": 50}, {"name": "羽毛", "qty": 128}, {"name": "卷轴", "qty": 28}, {"name": "聚灵石", "qty": 129}, {"name": "万年朱果", "qty": 1598}, {"name": "马", "qty": 1225}, {"name": "大地碎片", "qty": 887}, {"name": "烈焰碎片", "qty": 829}, {"name": "风暴碎片", "qty": 851}, {"name": "青铜勋章碎片", "qty": 2082}, {"name": "项圈", "qty": 46}, {"name": "1星装备箱碎片[绑]", "qty": 72}, {"name": "2星装备箱碎片[绑]", "qty": 60}, {"name": "山盟の戒碎片", "qty": 4}, {"name": "月之祝福", "qty": 20}, {"name": "觉醒石", "qty": 351}, {"name": "秘宝碎片(黑铁)", "qty": 15}, {"name": "秘宝碎片(青铜)", "qty": 15}, {"name": "试炼徽记", "qty": 23}, {"name": "随机稀有卡片包", "qty": 30}, {"name": "黑铁勋章", "qty": 324}, {"name": "青铜勋章", "qty": 99}, {"name": "风暴水晶", "qty": 16}, {"name": "烈焰水晶", "qty": 18}, {"name": "大地水晶", "qty": 16}, {"name": "冰霜水晶", "qty": 19}, {"name": "随机珍贵卡片包", "qty": 74}, {"name": "黑铁勋章碎片", "qty": 3202}, {"name": "冰霜碎片", "qty": 878}, {"name": "潜水器", "qty": 326}, {"name": "幻金矿石碎片", "qty": 30}, {"name": "圣柱修复碎片", "qty": 30}, {"name": "烛龙之鳞", "qty": 4}, {"name": "随机精致卡片包", "qty": 56}, {"name": "海誓の戒碎片", "qty": 20}, {"name": "飞火流星", "qty": 4}, {"name": "幽影残片", "qty": 24}, {"name": "烛龙精魄碎片", "qty": 2}, {"name": "龙城精英宝箱", "qty": 29}, {"name": "稀有探秘珍宝箱", "qty": 30}, {"name": "随机普通卡片包", "qty": 20}, {"name": "未知宝箱", "qty": 49}, {"name": "通用坐骑精魄", "qty": 43}, {"name": "军团精品功劳红包", "qty": 3}, {"name": "2星装备箱[绑]", "qty": 1}, {"name": "九天玄叶", "qty": 125}, {"name": "银龙麟片", "qty": 140}, {"name": "黑夜女神印记", "qty": 4}, {"name": "军团普通功劳红包", "qty": 4}, {"name": "铜钥匙", "qty": 339}, {"name": "银钥匙", "qty": 244}, {"name": "金钥匙", "qty": 128}, {"name": "百银矿石", "qty": 128}, {"name": "龙城宝箱", "qty": 6}, {"name": "千年朱果", "qty": 9}, {"name": "魑魅魍魉碎片", "qty": 1}, {"name": "铁钥匙", "qty": 43}, {"name": "烛龙精魄", "qty": 1}], "药品": [{"name": "年糕(绑)", "qty": 16}, {"name": "神圣药水", "qty": 1000}, {"name": "三倍经验卡(30分钟)(绑)", "qty": 81}, {"name": "万能药", "qty": 300}, {"name": "回魂草", "qty": 280}, {"name": "朗姆酒", "qty": 97}, {"name": "体力宝", "qty": 25}], "宝石": [{"name": "龙珠", "qty": 6}, {"name": "正龙珠", "qty": 55}, {"name": "金丝藤碎片", "qty": 1}]}, "time": "2026-12-20 23:11:11"}, "小乔": {"meta": {"weight_cur": 9965, "weight_max": 15000, "silver": 19793, "copper": 8416959}, "tabs": {"道具": [{"name": "新手豪华礼包", "qty": 1}, {"name": "龙泉水", "qty": 182}, {"name": "附魔石", "qty": 8}, {"name": "改名卡", "qty": 2}, {"name": "引路蜂", "qty": 210}, {"name": "流金锤", "qty": 1}, {"name": "卡里的信件", "qty": 1}, {"name": "马", "qty": 1325}, {"name": "银月宝石", "qty": 9}, {"name": "日之精华", "qty": 10}, {"name": "誓约印记", "qty": 28}, {"name": "乾坤袋", "qty": 19}, {"name": "飞火流星", "qty": 30}, {"name": "地魔之魂", "qty": 1}, {"name": "地魔之血", "qty": 1}, {"name": "羽毛", "qty": 209}, {"name": "美杜莎之泪", "qty": 44}, {"name": "影魔套装宝箱", "qty": 1}, {"name": "170级助战礼包", "qty": 1}, {"name": "初级金贝宝箱", "qty": 6}, {"name": "魑魅魍魉碎片", "qty": 8}, {"name": "铜钥匙", "qty": 3893}, {"name": "毁灭之神印记", "qty": 7}, {"name": "银钥匙", "qty": 455}, {"name": "苍炎碎片", "qty": 401}, {"name": "幽影残片", "qty": 312}, {"name": "魑魅魍魉设计图残叶", "qty": 1}, {"name": "地魔回魂之恋设计图", "qty": 1}, {"name": "金钥匙", "qty": 49}, {"name": "觉醒石", "qty": 20}, {"name": "天魔礼盒", "qty": 12}, {"name": "凤凰羽毛", "qty": 4}, {"name": "地魔碎片", "qty": 170}, {"name": "正龙泉水", "qty": 1027}, {"name": "宠物蛋", "qty": 14}, {"name": "藏宝图", "qty": 83}, {"name": "未知宝箱", "qty": 1000}, {"name": "龙门镖旗", "qty": 20}, {"name": "千年朱果", "qty": 5}, {"name": "藏宝图(残叶)", "qty": 11}, {"name": "青铜勋章碎片", "qty": 63}, {"name": "黑铁勋章碎片", "qty": 801}, {"name": "铁钥匙", "qty": 470}], "药品": [{"name": "三倍经验卡(30分钟)(绑)", "qty": 40}, {"name": "五倍经验卡(30分钟)", "qty": 30}, {"name": "双倍经验卡(30分钟)(绑)", "qty": 28}, {"name": "朗姆酒", "qty": 23}, {"name": "万能药", "qty": 197}, {"name": "年糕(绑)", "qty": 5}, {"name": "体力宝", "qty": 25}], "宝石": [{"name": "龙珠", "qty": 6}]}, "time": "2026-12-20 23:11:13"}, "周瑜": {"meta": {"weight_cur": 11950, "weight_max": 15000, "silver": 12936, "copper": 10947408}, "tabs": {"道具": [{"name": "新手豪华礼包", "qty": 1}, {"name": "龙泉水", "qty": 216}, {"name": "附魔石", "qty": 8}, {"name": "改名卡", "qty": 2}, {"name": "引路蜂", "qty": 211}, {"name": "流金锤", "qty": 1}, {"name": "马", "qty": 1310}, {"name": "卡里的信件", "qty": 1}, {"name": "到", "qty": 20}, {"name": "乾坤袋", "qty": 19}, {"name": "飞火流星", "qty": 30}, {"name": "地魔之魂", "qty": 1}, {"name": "地魔之血", "qty": 1}, {"name": "影魔套装宝箱", "qty": 1}, {"name": "170级助战礼包", "qty": 1}, {"name": "铜钥匙", "qty": 3905}, {"name": "魑魅魍魉碎片", "qty": 7}, {"name": "毁灭之神印记", "qty": 3}, {"name": "卷轴", "qty": 3}, {"name": "凤凰羽毛", "qty": 4}, {"name": "地魔回魂之恋设计图", "qty": 1}, {"name": "银钥匙", "qty": 441}, {"name": "苍炎碎片", "qty": 471}, {"name": "地魔碎片", "qty": 153}, {"name": "幽影残片", "qty": 12}, {"name": "宠物蛋", "qty": 14}, {"name": "金钥匙", "qty": 62}, {"name": "天魔礼盒", "qty": 15}, {"name": "羽毛", "qty": 44}, {"name": "觉醒石", "qty": 23}, {"name": "美杜莎之泪", "qty": 12}, {"name": "正龙泉水", "qty": 3029}, {"name": "藏宝图", "qty": 11}, {"name": "千年朱果", "qty": 5}, {"name": "银矿石", "qty": 323}, {"name": "猫眼石", "qty": 377}, {"name": "未知宝箱", "qty": 1170}, {"name": "铁钥匙", "qty": 521}, {"name": "藏宝图(残叶)", "qty": 8}, {"name": "玄武的内丹", "qty": 1}], "药品": [{"name": "三倍经验卡(30分钟)(绑)", "qty": 40}, {"name": "五倍经验卡(30分钟)", "qty": 30}, {"name": "朗姆酒", "qty": 20}, {"name": "双倍经验卡(30分钟)(绑)", "qty": 25}, {"name": "年糕(绑)", "qty": 5}, {"name": "万能药", "qty": 186}, {"name": "体力宝", "qty": 25}], "宝石": [{"name": "龙珠", "qty": 6}]}, "time": "2026-12-20 23:11:14"}, "新人福利包裹": {"meta": {"weight_cur": 5477, "weight_max": 7000, "silver": 11005, "copper": 17738772}, "tabs": {"道具": [{"name": "引路蜂", "qty": 233}, {"name": "龙泉水", "qty": 106}, {"name": "玫瑰花的种子", "qty": 1}, {"name": "流金锤", "qty": 1}, {"name": "魔君的线索", "qty": 1}, {"name": "魔力的弹珠", "qty": 1}, {"name": "地魔之魂", "qty": 1}, {"name": "黑狗血", "qty": 1}, {"name": "铁链", "qty": 1}, {"name": "185级助战礼包", "qty": 1}, {"name": "劳动节徽章", "qty": 100}, {"name": "附魔石", "qty": 1}, {"name": "糯米", "qty": 10}, {"name": "鲨鱼皮", "qty": 2}, {"name": "潜水器", "qty": 1}, {"name": "宠物蛋", "qty": 1200}, {"name": "黑铁勋章碎片", "qty": 781}, {"name": "青铜勋章碎片", "qty": 3017}], "药品": [{"name": "双倍经验卡(30分钟)(绑)", "qty": 35}, {"name": "年糕(绑)", "qty": 38}, {"name": "三倍经验卡(30分钟)(绑)", "qty": 50}, {"name": "朗姆酒", "qty": 52}, {"name": "体力宝", "qty": 17}, {"name": "万能药", "qty": 58}, {"name": "牛肉汉堡", "qty": 39}, {"name": "曲奇饼", "qty": 34}], "宝石": []}, "time": "2026-12-20 23:11:15"}};
+var ORDER = ["沧海桑田", "荷叶", "秋天", "冬天", "小乔", "周瑜", "新人福利包裹"];
+var LOGS = {"沧海桑田": "[2026-12-20 22:26:57] 【开始】赠送 马 ×1 → 周瑜\n[2026-12-20 22:26:57] 进入游戏首页…\n[2026-12-20 22:26:57] 打开好友列表…\n[2026-12-20 22:26:57] 查找玩家：周瑜\n[2026-12-20 22:26:58] 打开 周瑜 的资料页…\n[2026-12-20 22:26:58] 切换到【道具】分类查找…\n[2026-12-20 22:26:58] 打开赠送确认页…\n[2026-12-20 22:26:58] 提交赠送 马 ×1 → 周瑜…\n[2026-12-20 22:27:00] 【成功】赠送 马 ×1 → 周瑜\n[2026-12-20 22:36:27] 【开始】赠送 马 ×1 → 周瑜\n[2026-12-20 22:36:27] 进入游戏首页…\n[2026-12-20 22:36:28] 打开好友列表…\n[2026-12-20 22:36:28] 查找玩家：周瑜\n[2026-12-20 22:36:28] 打开 周瑜 的资料页…\n[2026-12-20 22:36:28] 切换到【道具】分类查找…\n[2026-12-20 22:36:29] 【失败】赠送 马 ×1 → 周瑜 —— 此物品无法赠送\n[2026-12-20 22:36:40] 【开始】赠送 2星装备箱碎片[绑] ×1 → 周瑜\n[2026-12-20 22:36:40] 进入游戏首页…\n[2026-12-20 22:36:40] 打开好友列表…\n[2026-12-20 22:36:40] 查找玩家：周瑜\n[2026-12-20 22:36:40] 打开 周瑜 的资料页…\n[2026-12-20 22:36:40] 切换到【道具】分类查找…\n[2026-12-20 22:36:41] 【失败】赠送 2星装备箱碎片[绑] ×1 → 周瑜 —— 此物品无法赠送\n", "荷叶": "[2026-12-20 22:52:38] 【开始】赠送 黑铁勋章碎片 ×719 → 小乔\n[2026-12-20 22:52:38] 进入游戏首页…\n[2026-12-20 22:52:39] 打开好友列表…\n[2026-12-20 22:52:39] 查找玩家：小乔\n[2026-12-20 22:52:39] 打开 小乔 的资料页…\n[2026-12-20 22:52:39] 切换到【道具】分类查找…\n[2026-12-20 22:52:40] 打开赠送确认页…\n[2026-12-20 22:52:41] 提交赠送 黑铁勋章碎片 ×719 → 小乔…\n[2026-12-20 22:52:42] 【成功】赠送 黑铁勋章碎片 ×719 → 小乔\n[2026-12-20 22:54:01] 【开始】赠送 回魂草 ×500 → 秋天\n[2026-12-20 22:54:01] 进入游戏首页…\n[2026-12-20 22:54:02] 打开好友列表…\n[2026-12-20 22:54:02] 查找玩家：秋天\n[2026-12-20 22:54:02] 打开 秋天 的资料页…\n[2026-12-20 22:54:02] 切换到【药品】分类查找…\n[2026-12-20 22:54:02] 打开赠送确认页…\n[2026-12-20 22:54:02] 提交赠送 回魂草 ×500 → 秋天…\n[2026-12-20 22:54:04] 【成功】赠送 回魂草 ×500 → 秋天\n[2026-12-20 22:54:25] 【开始】赠送 回魂草 ×500 → 冬天\n[2026-12-20 22:54:25] 进入游戏首页…\n[2026-12-20 22:54:25] 打开好友列表…\n[2026-12-20 22:54:25] 查找玩家：冬天\n[2026-12-20 22:54:25] 打开 冬天 的资料页…\n[2026-12-20 22:54:26] 切换到【药品】分类查找…\n[2026-12-20 22:54:26] 打开赠送确认页…\n[2026-12-20 22:54:26] 提交赠送 回魂草 ×500 → 冬天…\n[2026-12-20 22:54:27] 【成功】赠送 回魂草 ×500 → 冬天\n", "秋天": "", "冬天": "", "小乔": "", "周瑜": "", "新人福利包裹": ""};
+var CATS = ['道具','药品','宝石'];
+var cur = ORDER[0];
+var sumCat = '道具', singleCat = '道具';
+var sumQ = '', singleQ = '';
+var fmt = function(n){ return (n||0).toLocaleString('en-US'); };
+function meta(n){ return (BAG[n] && BAG[n].meta) || {}; }
+function qtyOf(name){
+  var m = /^(.*?)[x×](\d+)$/i.exec(name||'');
+  return m ? {name:m[1].trim(), qty:parseInt(m[2],10)} : {name:name, qty:1};
 }
-bindTabs('sum-tabs','tbl-sum','search-sum');
-bindTabs('single-tabs','tbl-single','search-single');
 
-document.querySelectorAll('.vtab').forEach(function(v){
-  v.addEventListener('click', function(){
-    document.querySelectorAll('.vtab').forEach(function(x){ x.classList.remove('act'); });
-    v.classList.add('act');
-    var s = v.getAttribute('data-view');
-    document.getElementById('view-sum').classList.toggle('masked', s!=='sum');
-    document.getElementById('view-single').classList.toggle('masked', s!=='single');
+/* ---------- 汇总 ---------- */
+function renderSumKpi(){
+  var read = ORDER.filter(function(n){return BAG[n];});
+  var wc=0,wm=0,sv=0,cp=0;
+  read.forEach(function(n){var m=meta(n);wc+=m.weight_cur||0;wm+=m.weight_max||0;sv+=m.silver||0;cp+=m.copper||0;});
+  document.getElementById('k-acc').textContent = read.length;
+  document.getElementById('k-acc-sub').textContent = '共 '+read.length+' 个账号';
+  document.getElementById('k-w').innerHTML = fmt(wc)+' <span style="font-size:13px;color:#6c7383">/ '+fmt(wm)+'</span>';
+  var pct = wm? Math.round(wc/wm*100):0;
+  var bar = document.getElementById('k-w-bar');
+  bar.className = 'bar'+(pct>=90?' hot':(pct>=80?' warn':''));
+  bar.querySelector('i').style.width = pct+'%';
+  document.getElementById('k-s').textContent = fmt(sv);
+  document.getElementById('k-c').textContent = fmt(cp);
+  window.__sumMeta = {wc:wc,wm:wm,sv:sv,cp:cp,read:read};
+}
+function renderSum(){
+  var agg = {};
+  ORDER.forEach(function(n){
+    if(!BAG[n]) return;
+    (BAG[n].tabs[sumCat]||[]).forEach(function(it){
+      var nm = it.name, q = it.qty || 1;
+      if(!agg[nm]) agg[nm] = {total:0, src:{}};
+      agg[nm].total += q;
+      agg[nm].src[n] = (agg[nm].src[n]||0) + q;
+    });
   });
-});
+  var rows = Object.keys(agg).map(function(k){return {name:k,total:agg[k].total,src:agg[k].src};});
+  rows.sort(function(a,b){return b.total-a.total;});
+  var terms = sumQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  rows = rows.filter(function(r){
+    var key = (r.name+' '+sumCat+' '+Object.keys(r.src).join(' ')).toLowerCase();
+    return terms.every(function(t){return key.indexOf(t)>=0;});
+  });
+  var body = document.getElementById('sum-body');
+  body.innerHTML = rows.map(function(r,i){
+    var srcs = Object.keys(r.src).sort(function(a,b){return r.src[b]-r.src[a];}).map(function(n){
+      return '<span class="src">'+n+' <b>×'+fmt(r.src[n])+'</b></span>';
+    }).join('');
+    return '<tr><td class="no">'+(i+1)+'</td><td title="'+r.name+'">'+r.name+'</td>'+
+      '<td class="cat">'+sumCat+'</td><td class="qty">×'+fmt(r.total)+'</td>'+
+      '<td class="srcs">'+srcs+'</td></tr>';
+  }).join('');
+  document.getElementById('sum-log').textContent = window.__sumMeta.read.length+' 个账号读取完成 · 当前【'+sumCat+'】共 '+rows.length+' 种物品';
+}
 
+/* ---------- 单独账号 ---------- */
+function renderAcctList(){
+  var el = document.getElementById('acct-list');
+  el.innerHTML = ORDER.map(function(n){
+    var d = BAG[n];
+    var l1 = '', l2 = '';
+    if(d){
+      var m = meta(n);
+      var wtxt = (m.weight_cur!=null||m.weight_max!=null)
+        ? '（负重：'+fmt(m.weight_cur)+'/'+fmt(m.weight_max)+'）' : '';
+      l1 = '<span style="color:#d9b96c">'+n+'</span><span style="color:#8b93a3">'+wtxt+'</span>'+
+           '&nbsp;&nbsp;<span style="color:#5fc08a">[已读取]</span>';
+      var t = d.tabs||{};
+      l2 = '<span style="color:#6c7383">'+(d.time||'')+' · </span>'+
+           '<span style="color:#7fb8e8">道具'+((t['道具']||[]).length)+'</span> / '+
+           '<span style="color:#7fb8e8">药品'+((t['药品']||[]).length)+'</span> / '+
+           '<span style="color:#7fb8e8">宝石'+((t['宝石']||[]).length)+'</span>';
+    }else{
+      l1 = '<span style="color:#d9b96c">'+n+'</span>&nbsp;&nbsp;<span style="color:#e06c75">[未读取]</span>';
+    }
+    return '<div class="acct'+(n===cur?' sel':'')+'" data-acct="'+n+'">'+
+      '<div class="l1">'+l1+'</div><div class="l2">'+l2+'</div></div>';
+  }).join('');
+  Array.prototype.forEach.call(el.querySelectorAll('.acct'), function(a){
+    a.addEventListener('click', function(){ cur = a.getAttribute('data-acct'); renderAcctList(); renderSingle(); renderLog(); });
+  });
+}
+function renderSingleKpi(){
+  var m = meta(cur);
+  document.getElementById('sk-acc-name').textContent = cur;
+  document.getElementById('sk-w-v').innerHTML = fmt(m.weight_cur)+' <span style="font-size:13px;color:#6c7383">/ '+fmt(m.weight_max)+'</span>';
+  var pct = m.weight_max? Math.round((m.weight_cur||0)/m.weight_max*100):0;
+  var bar = document.getElementById('sk-w-bar');
+  bar.className = 'bar'+(pct>=90?' hot':(pct>=80?' warn':''));
+  bar.querySelector('i').style.width = pct+'%';
+  document.getElementById('sk-w-sub').textContent = '占用 '+pct+'%';
+  document.getElementById('sk-s').textContent = fmt(m.silver||0);
+  document.getElementById('sk-c').textContent = fmt(m.copper||0);
+}
+function renderSingle(){
+  renderSingleKpi();
+  var isGem = singleCat==='宝石';
+  // 宝石: 隐藏赠送给列, #/名称/分类/数量均分
+  document.getElementById('single-head').innerHTML = isGem
+    ? '<th>#</th><th>物品名称</th><th>分类</th><th style="text-align:right">数量</th>'
+    : '<th>#</th><th>物品名称</th><th>分类</th><th style="text-align:right">数量</th><th>赠送给（点击填数量）</th>';
+  document.getElementById('single-cols').innerHTML = isGem
+    ? '<col style="width:80px"><col><col style="width:90px"><col style="width:110px">'
+    : '<col style="width:72px"><col style="width:180px"><col style="width:58px"><col style="width:90px"><col>';
+
+  var d = BAG[cur];
+  var items = (d && d.tabs[singleCat]) ? d.tabs[singleCat].slice() : [];
+  items = items.map(function(it){return {name:it.name, qty:it.qty||1};});
+  items.sort(function(a,b){return b.qty-a.qty;});
+  var terms = singleQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  items = items.filter(function(it){return terms.every(function(t){return it.name.toLowerCase().indexOf(t)>=0;});});
+  var others = ORDER.filter(function(n){return n!==cur;});
+  var body = document.getElementById('single-body');
+  body.innerHTML = items.map(function(it,i){
+    var gd = isGem ? '' : '<td class="gift">'+others.map(function(n){
+      return '<span class="gift-to" data-item="'+it.name.replace(/"/g,'&quot;')+'" data-own="'+it.qty+'" data-to="'+n+'">'+n+'</span>';
+    }).join('')+'</td>';
+    return '<tr><td class="no">'+(i+1)+'</td><td title="'+it.name+'">'+it.name+'</td>'+
+      '<td class="cat">'+singleCat+'</td><td class="qty">×'+fmt(it.qty)+'</td>'+gd+'</tr>';
+  }).join('');
+  Array.prototype.forEach.call(body.querySelectorAll('.gift-to'), function(g){
+    g.addEventListener('click', function(){ openGift(g.getAttribute('data-item'), parseInt(g.getAttribute('data-own'),10), g.getAttribute('data-to')); });
+  });
+  document.getElementById('single-log').textContent = (d&&d.time?d.time:'')+' '+cur+' · 当前【'+singleCat+'】'+items.length+' 种物品';
+}
+
+/* ---------- 日志面板 ---------- */
+function renderLog(){
+  document.getElementById('log-title').textContent = '赠送日志（日志/'+cur+'.log）';
+  document.getElementById('log-box').textContent = (LOGS[cur]||'').trim() || '（暂无赠送记录）';
+}
+
+/* ---------- 明细弹框 ---------- */
 var detailMap = {
-  weight:{title:'负重明细',desc:'各账号当前负重 / 上限 / 占用率',head:['账号','当前负重','上限','占用率'],rows:[['周瑜','11,931','15,000','79.5%'],['小乔','10,240','15,000','68.3%'],['荷叶','13,622','15,000','90.8%'],['合计','35,793','45,000','79.5%']]},
-  silver:{title:'银贝明细',desc:'各账号银贝余额',head:['账号','银贝'],rows:[['周瑜','12,936'],['小乔','14,102'],['荷叶','11,770'],['合计','38,808']]},
-  copper:{title:'铜贝明细',desc:'各账号铜贝余额',head:['账号','铜贝'],rows:[['周瑜','10,619,763'],['小乔','11,284,510'],['荷叶','9,955,016'],['合计','31,859,289']]}
+  weight:{title:'负重明细',desc:'各账号当前负重 / 上限 / 占用率',head:['账号','当前负重','上限','占用率'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){var m=meta(n);var c=m.weight_cur||0,mx=m.weight_max||0;return [n,fmt(c),fmt(mx),(mx?Math.round(c/mx*100):0)+'%'];});
+      rs.push(['合计',fmt(x.wc),fmt(x.wm),(x.wm?Math.round(x.wc/x.wm*100):0)+'%']);return rs;}},
+  silver:{title:'银贝明细',desc:'各账号银贝余额',head:['账号','银贝'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){return [n,fmt(meta(n).silver||0)];});rs.push(['合计',fmt(x.sv)]);return rs;}},
+  copper:{title:'铜贝明细',desc:'各账号铜贝余额',head:['账号','铜贝'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){return [n,fmt(meta(n).copper||0)];});rs.push(['合计',fmt(x.cp)]);return rs;}}
 };
 var mask=document.getElementById('mask');
-document.querySelectorAll('.kpi.click').forEach(function(k){
+Array.prototype.forEach.call(document.querySelectorAll('.kpi.click'), function(k){
   k.addEventListener('click', function(){
     var d=detailMap[k.getAttribute('data-detail')];
     document.getElementById('m-title').textContent=d.title;
     document.getElementById('m-desc').textContent=d.desc;
     document.getElementById('m-head').innerHTML=d.head.map(function(h){return '<th>'+h+'</th>';}).join('');
-    document.getElementById('m-body').innerHTML=d.rows.map(function(r){return '<tr><td>'+r[0]+'</td>'+r.slice(1).map(function(v){return '<td style="color:#d9b96c;text-align:right;font-variant-numeric:tabular-nums">'+v+'</td>';}).join('')+'</tr>';}).join('');
+    document.getElementById('m-body').innerHTML=d.rows().map(function(r){
+      return '<tr><td>'+r[0]+'</td>'+r.slice(1).map(function(v){return '<td style="color:#d9b96c;text-align:right;font-variant-numeric:tabular-nums">'+v+'</td>';}).join('')+'</tr>';
+    }).join('');
     mask.classList.remove('masked');
   });
 });
 document.getElementById('m-close').addEventListener('click',function(){mask.classList.add('masked');});
 mask.addEventListener('click',function(e){if(e.target===mask)mask.classList.add('masked');});
 
-var giftMask=document.getElementById('gift-mask');
-var giftCtx=null;
+/* ---------- 赠送弹框 ---------- */
+var giftMask=document.getElementById('gift-mask'), giftCtx=null;
 function closeGift(){giftMask.classList.add('masked');}
-document.querySelectorAll('.gift-to').forEach(function(g){
-  g.addEventListener('click', function(){
-    var tr=g.closest('tr');
-    giftCtx={acct:g.getAttribute('data-acct'), item:tr.children[1].textContent.trim(), own:tr.children[2].textContent.trim()};
-    document.getElementById('gift-title').textContent='赠送给 '+giftCtx.acct;
-    document.getElementById('gift-desc').textContent='物品：'+giftCtx.item+'　当前持有 '+giftCtx.own;
-    document.getElementById('gift-qty').value='1';
-    document.getElementById('gift-err').classList.add('masked');
-    giftMask.classList.remove('masked');
-  });
-});
+function openGift(item,own,to){
+  var max = Math.max(1, Math.min(1000, own));
+  giftCtx={item:item,own:own,to:to,max:max};
+  document.getElementById('gift-title').textContent='赠送给 '+to;
+  document.getElementById('gift-desc').textContent='物品：'+item+'　当前持有 ×'+fmt(own);
+  var sp=document.getElementById('gift-qty'); sp.max=max; sp.value=1;
+  document.getElementById('gift-range').textContent='范围 1–'+fmt(max);
+  document.getElementById('gift-err').classList.add('masked');
+  giftMask.classList.remove('masked');
+}
 document.getElementById('gift-cancel').addEventListener('click',closeGift);
 giftMask.addEventListener('click',function(e){if(e.target===giftMask)closeGift();});
 document.getElementById('gift-ok').addEventListener('click',function(){
-  var v=parseInt(document.getElementById('gift-qty').value,10);
-  var err=document.getElementById('gift-err');
-  if(isNaN(v)||v<1||v>1000){err.classList.remove('masked');return;}
+  var v=parseInt(document.getElementById('gift-qty').value,10), err=document.getElementById('gift-err');
+  if(isNaN(v)||v<1||v>giftCtx.max){err.textContent='请输入 1 到 '+fmt(giftCtx.max)+' 之间的整数';err.classList.remove('masked');return;}
   err.classList.add('masked');
-  var log=document.querySelector('#view-single .pager span:last-child');
-  if(log)log.textContent='已赠送：'+giftCtx.item+' ×'+v+' → '+giftCtx.acct+'（演示）';
+  document.getElementById('log-box').textContent='[演示] 赠送 '+giftCtx.item+' ×'+v+' → '+giftCtx.to+'\n'+(LOGS[cur]||'');
   closeGift();
 });
-</script>
+document.getElementById('log-clear').addEventListener('click',function(){
+  LOGS[cur]=''; document.getElementById('log-box').textContent='（暂无赠送记录）';
+});
 
+/* ---------- 挂刷辅助（演示界面） ---------- */
+var GS = {}; // 每个账号单独存储上一次使用记录
+var gsRunning = false, gsTimer = null, gsKills = 0, gsStartTs = 0, gsEff = null;
+var $ = function(id){ return document.getElementById(id); };
+
+function gsLoad(){
+  var c = GS[cur] || {};
+  $('gs-acct').textContent = cur;
+  $('gs-monster').value = c.monster || '';
+  $('gs-rate').value = c.rate || '';
+  $('gs-target').value = c.target || '';
+  $('gs-potion-ck').checked = !!c.potionOn;
+  $('gs-potion').value = c.potion || '';
+  $('gs-repair-ck').checked = !!c.repairOn;
+  $('gs-repair').value = c.repair || '';
+  gsKills = c.kills || 0;
+  gsUpdateStat();
+}
+function gsUpdateStat(){
+  $('gs-st').textContent = gsRunning ? '挂刷中' : '未运行';
+  $('gs-st').className = 'vl ' + (gsRunning ? 'on' : 'off');
+  $('gs-kills').textContent = gsKills;
+  var t = gsStartTs ? Math.floor((Date.now() - gsStartTs)/1000) : 0;
+  $('gs-goal').textContent = (gsEff && gsEff.target ? fmt(gsEff.target) : '不限') + ' / ' +
+    String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0');
+  $('gs-warn').classList.toggle('masked', !gsRunning);
+  $('gs-toggle').textContent = gsRunning ? '停止挂刷' : '开始挂刷';
+  $('gs-toggle').className = 'btn ' + (gsRunning ? 'danger' : 'primary');
+}
+function gsSnapshot(){
+  return {
+    monster: $('gs-monster').value.trim(), rate: $('gs-rate').value.trim(),
+    target: $('gs-target').value.trim(),
+    potionOn: $('gs-potion-ck').checked, potion: $('gs-potion').value.trim(),
+    repairOn: $('gs-repair-ck').checked, repair: $('gs-repair').value.trim()
+  };
+}
+function gsStop(){
+  gsRunning = false;
+  if(gsTimer){ clearInterval(gsTimer); gsTimer = null; }
+  if(GS[cur]) GS[cur].kills = gsKills;
+  gsUpdateStat();
+}
+function gsStart(){
+  if(!$('gs-monster').value.trim()){ $('gs-monster').focus(); return; }
+  var cfg = gsSnapshot();
+  GS[cur] = cfg; // 点击开始挂刷即存储配置（每号独立）
+  gsKills = 0; gsEff = cfg; gsStartTs = Date.now(); gsRunning = true;
+  gsUpdateStat();
+  // 演示：模拟击杀计数，真实挂刷逻辑待开发
+  gsTimer = setInterval(function(){
+    gsKills++; gsUpdateStat();
+    var target = parseInt(gsEff.target, 10);
+    if(!isNaN(target) && target > 0 && gsKills >= target) gsStop();
+  }, 1200);
+}
+function gsClose(){ if(gsRunning) gsStop(); $('gs-mask').classList.add('masked'); }
+$('btn-gs').addEventListener('click', function(){ gsLoad(); $('gs-mask').classList.remove('masked'); });
+$('gs-close').addEventListener('click', gsClose);
+$('gs-mask').addEventListener('click', function(e){ if(e.target === $('gs-mask')) gsClose(); });
+$('gs-toggle').addEventListener('click', function(){ if(gsRunning) gsStop(); else gsStart(); });
+
+/* ---------- 绑定 ---------- */
+function bindTabs(tabsId, tableId, searchId, isSum){
+  var wrap=document.getElementById(tabsId), search=document.getElementById(searchId);
+  var cat=wrap.querySelector('.tab.act').getAttribute('data-cat');
+  wrap.querySelectorAll('.tab').forEach(function(t){
+    t.addEventListener('click',function(){
+      wrap.querySelectorAll('.tab').forEach(function(x){x.classList.remove('act');});
+      t.classList.add('act'); cat=t.getAttribute('data-cat');
+      if(isSum){sumCat=cat;renderSum();}else{singleCat=cat;renderSingle();}
+    });
+  });
+  search.addEventListener('input',function(){ if(isSum){sumQ=search.value;renderSum();}else{singleQ=search.value;renderSingle();} });
+}
+bindTabs('sum-tabs','tbl-sum','search-sum',true);
+bindTabs('single-tabs','tbl-single','search-single',false);
+Array.prototype.forEach.call(document.querySelectorAll('.vtab'), function(v){
+  v.addEventListener('click', function(){
+    document.querySelectorAll('.vtab').forEach(function(x){x.classList.remove('act');});
+    v.classList.add('act');
+    var s=v.getAttribute('data-view');
+    document.getElementById('view-sum').classList.toggle('masked', s!=='sum');
+    document.getElementById('view-single').classList.toggle('masked', s!=='single');
+    if(s==='sum'){renderSumKpi();renderSum();}else{renderAcctList();renderSingle();renderLog();}
+  });
+});
+document.getElementById('read-all').addEventListener('click',function(){document.getElementById('sum-log').textContent='正在读取全部账号数据…（演示）';});
+window.addEventListener('load', function(){ renderSumKpi(); renderSum(); renderAcctList(); renderSingle(); renderLog(); });
+</script>
 </body>
 </html>

@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f13">
+<title>账号物品整理 · 移动版</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  :root{
+    --bg:#0d0f13; --card:#1c1f26; --card2:#14161b; --line:#2a2e37; --input:#10131a;
+    --tx:#d7dae0; --tx2:#e8eaee; --mut:#9aa2b1; --dim:#6c7383; --dim2:#5b6270;
+    --green:#2f7d5c; --green2:#5fc08a; --yellow:#d9b96c; --blue:#7fb8e8; --red:#c95c5c; --red2:#e06c75;
+  }
+  body { font-family:'PingFang SC','Microsoft YaHei',sans-serif; background:var(--bg); color:var(--tx); font-size:13px; line-height:1.5; }
+  .app { display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden; }
+
+  .statusbar { height:30px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:0 18px; color:var(--tx2); font-size:12px; font-weight:600;display: none; }
+  .statusbar .sb-ic { display:flex; align-items:center; gap:5px; }
+  .appbar { flex-shrink:0; padding:6px 16px 12px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #222630; }
+  .logo { width:34px;height:34px;border-radius:10px;flex-shrink:0;background:linear-gradient(135deg,#2f7d5c,#245f48);display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700; }
+  .appbar .tt { flex:1; min-width:0; }
+  .appbar .brand { font-size:16px; font-weight:700; color:var(--tx2); }
+  .appbar .sub { font-size:9.5px; color:var(--dim); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ver { font-size:10px; color:var(--green2); background:#1a2b24; border:1px solid #2b4a3d; padding:3px 8px; border-radius:20px; }
+
+  .scroll { flex:1; overflow-y:auto; overflow-x:hidden; padding:13px 13px 22px; }
+  .scroll::-webkit-scrollbar { width:0; }
+  .page.hidden { display:none; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:13px; padding:12px; margin-bottom:11px; }
+  .card-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+  .card-title { font-size:13px; color:#c2c8d4; font-weight:600; }
+  .hint { font-size:10px; color:var(--dim); }
+  .inp { width:100%; background:var(--input); border:1px solid #2f3542; border-radius:8px; padding:10px 11px; color:var(--tx); font-size:11.5px; outline:none; }
+  .inp::placeholder { color:#565d6b; }
+  .inp:focus { border-color:#3a9d72; }
+  .btn { background:#262b35; color:var(--tx); border:1px solid #333947; border-radius:8px; padding:9px 10px; font-size:11px; cursor:pointer; text-align:center; white-space:nowrap; }
+  .btn.primary { background:var(--green); border-color:#3a9d72; color:#fff; }
+  .btn.danger { background:#3a2326; border-color:#5c3539; color:#e08a8a; }
+  .btn.ghost { background:#20242c; }
+  .btn:active { opacity:.8; }
+  .btn-row { display:flex; gap:6px; margin-top:8px; }
+  .btn-row .btn { flex:1; padding:9px 4px; }
+
+  .ctabs { display:flex; gap:4px; background:var(--input); border:1px solid var(--line); border-radius:9px; padding:4px; margin-bottom:9px; }
+  .ctab { flex:1; padding:8px 0; border-radius:7px; font-size:11.5px; color:var(--mut); text-align:center; cursor:pointer; }
+  .ctab.act { background:#26313d; color:var(--tx2); font-weight:600; }
+  .search { width:100%; background:var(--input); border:1px solid #2f3542; border-radius:8px; padding:10px 11px; color:var(--tx); font-size:11.5px; outline:none; margin-bottom:9px; }
+  .search::placeholder { color:#565d6b; }
+
+  .kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:11px; }
+  .kpi { background:var(--input); border:1px solid var(--line); border-radius:11px; padding:11px 12px; min-width:0; }
+  .kpi.click { cursor:pointer; }
+  .kpi.click:active { border-color:#3a9d72; }
+  .kpi .lb { color:var(--dim); font-size:10.5px; display:flex; align-items:center; justify-content:space-between; gap:4px; }
+  .kpi .lb em { font-style:normal; color:var(--dim2); font-size:9px; }
+  .kpi .vl { color:var(--tx2); font-size:19px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; line-height:1.25; }
+  .kpi .vl small { font-size:11px; color:var(--dim); font-weight:400; }
+  .kpi .sub { color:var(--dim2); font-size:10px; margin-top:3px; }
+  .bar { height:5px; background:#262b35; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--green); border-radius:3px; transition:width .3s; }
+  .bar.warn > i { background:#c9a45c; }
+  .bar.hot > i { background:var(--red); }
+  .big-kpi { background:var(--input); border:1px solid var(--line); border-radius:11px; padding:13px 14px; margin-bottom:9px; }
+  .big-kpi .lb { color:var(--mut); font-size:11px; display:flex; justify-content:space-between; }
+  .big-kpi .lb b { color:var(--yellow); font-weight:500; }
+  .big-kpi .vl { color:var(--tx2); font-size:25px; font-weight:700; margin-top:5px; font-variant-numeric:tabular-nums; }
+  .big-kpi .vl small { font-size:13px; color:var(--dim); font-weight:400; }
+  .mini-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .mini-grid .kpi .vl { font-size:17px; }
+
+  .sec-title { font-size:11px; color:var(--dim); margin:2px 2px 8px; display:flex; justify-content:space-between; }
+  .sec-title b { color:#c2c8d4; font-weight:600; }
+  .item { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 11px; margin-bottom:7px; }
+  .item-top { display:flex; align-items:center; gap:8px; }
+  .item .idx { color:var(--dim2); font-size:10px; font-variant-numeric:tabular-nums; width:20px; flex-shrink:0; }
+  .item .nm { flex:1; color:var(--tx); font-size:12.5px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag { font-size:9.5px; padding:2px 7px; border-radius:5px; flex-shrink:0; }
+  .tag.cat { color:var(--green2); background:#1a2b24; }
+  .qty { color:var(--yellow); font-size:13px; font-weight:700; flex-shrink:0; font-variant-numeric:tabular-nums; }
+  .src-line { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); display:flex; flex-wrap:wrap; gap:5px; }
+  .src-chip { font-size:10px; color:var(--blue); background:#1c2c3a; padding:3px 8px; border-radius:5px; }
+  .src-chip b { color:var(--yellow); font-weight:600; }
+  .gift-line { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+  .gift-label { font-size:10px; color:var(--dim); margin-right:2px; }
+  .gift-chip { font-size:10px; color:var(--blue); background:#1c2c3a; border:1px solid #2a4256; padding:4px 9px; border-radius:6px; cursor:pointer; }
+  .gift-chip:active { background:#264058; }
+  .empty { color:var(--dim2); font-size:11px; text-align:center; padding:26px 0; }
+
+  .acct-scroll { display:flex; gap:7px; overflow-x:auto; padding:2px 0 5px; margin-bottom:10px; }
+  .acct-scroll::-webkit-scrollbar { height:0; }
+  .acct-chip { flex-shrink:0; padding:8px 11px; border-radius:9px; background:var(--card2); border:1px solid var(--line); font-size:11px; color:var(--mut); cursor:pointer; }
+  .acct-chip .d { width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px; }
+  .acct-chip.read .d { background:var(--green2); }
+  .acct-chip.unread .d { background:var(--dim2); }
+  .acct-chip.on { border-color:#3a9d72; background:#1c2c26; color:var(--tx2); }
+
+  .log-box { background:var(--input); border:1px solid #2f3542; border-radius:10px; padding:12px; font-family:Consolas,'Courier New',monospace; font-size:10px; line-height:1.85; color:#9fb0a6; white-space:pre-wrap; word-break:break-all; max-height:60vh; overflow-y:auto; }
+  .log-box::-webkit-scrollbar { width:3px; }
+  .log-box::-webkit-scrollbar-thumb { background:#333947; border-radius:2px; }
+
+  .tabbar { height:58px; flex-shrink:0; background:var(--card2); border-top:1px solid var(--line); display:flex; align-items:center; padding-bottom:4px; z-index:10; }
+  .tb { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--dim); cursor:pointer; }
+  .tb span { font-size:10px; }
+  .tb.active { color:var(--green2); }
+
+  .mask { position:fixed; inset:0; background:rgba(4,6,9,.72); z-index:40; display:flex; align-items:flex-end; }
+  .mask.hidden { display:none; }
+  .sheet { width:100%; background:#191c23; border-top:1px solid #333947; border-top-left-radius:18px; border-top-right-radius:18px; padding:8px 16px 20px; max-height:82%; overflow-y:auto; animation:up .24s ease-out; }
+  @keyframes up { from { transform:translateY(40px); opacity:.4; } to { transform:translateY(0); opacity:1; } }
+  .handle { width:34px;height:4px;background:#3a404d;border-radius:3px;margin:0 auto 13px; }
+  .sheet-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:3px; }
+  .sheet-hd h3 { font-size:15px; color:var(--tx2); font-weight:600; }
+  .sheet-x { color:var(--mut); font-size:18px; line-height:1; cursor:pointer; padding:0 4px; }
+  .sheet-desc { color:var(--dim); font-size:10.5px; margin-bottom:14px; }
+  .sheet-tbl { width:100%; border-collapse:collapse; font-size:11px; }
+  .sheet-tbl th { color:var(--mut); font-weight:500; text-align:center; padding:0 6px 8px; border-bottom:1px solid var(--line); font-size:10px; }
+  .sheet-tbl td { padding:9px 6px; border-bottom:1px solid #232731; color:#c7ccd6; text-align:center; }
+  .sheet-tbl td.num { color:var(--yellow); text-align:center; font-variant-numeric:tabular-nums; }
+  .sheet-tbl tr:last-child td { color:var(--green2); font-weight:600; border-bottom:none; }
+  .gift-info { background:var(--input); border:1px solid #2f3542; border-radius:9px; padding:11px 12px; font-size:11.5px; color:var(--mut); line-height:1.7; }
+  .gift-info b { color:var(--tx2); }
+  .qty-row { display:flex; align-items:center; gap:9px; margin:15px 0 6px; }
+  .qty-row label { color:var(--mut); font-size:11.5px; white-space:nowrap; }
+  .qty-row .inp { flex:1; }
+  .qty-row .rng { color:var(--dim2); font-size:10px; white-space:nowrap; }
+  .err { color:var(--red); font-size:10.5px; margin-top:2px; }
+  .sheet-btns { display:flex; gap:8px; margin-top:18px; }
+  .sheet-btns .btn { flex:1; padding:11px; font-size:12px; }
+  /* 挂刷辅助抽屉 */
+  .gs-stat { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+  .gs-cell { background:var(--input); border:1px solid var(--line); border-radius:8px; padding:8px 7px; text-align:center; }
+  .gs-cell .lb { color:var(--dim); font-size:9.5px; }
+  .gs-cell .vl { color:var(--tx2); font-size:15px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .gs-cell .vl.on { color:var(--green2); font-size:12px; }
+  .gs-cell .vl.off { color:var(--mut); font-size:12px; }
+  .gs-note { background:var(--input); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:#8b93a3; font-size:10px; line-height:1.65; margin-bottom:10px; }
+  .gs-note b { color:#c2c8d4; }
+  .gs-row { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+  .gs-row label { color:var(--mut); font-size:11px; width:88px; flex-shrink:0; }
+  .gs-row .inp { flex:1; min-width:0; padding:8px 9px; font-size:11px; }
+  .gs-row .ck { display:flex; align-items:center; gap:5px; color:var(--mut); font-size:11px; width:88px; flex-shrink:0; cursor:pointer; }
+  .gs-row .ck input { accent-color:var(--green); width:14px; height:14px; }
+  .gs-sub { padding-left:95px; margin-top:-4px; margin-bottom:7px; }
+  .gs-warn { color:var(--yellow); font-size:10px; background:#2a2419; border:1px solid #4a3e28; border-radius:7px; padding:6px 8px; margin:8px 0; }
+  .gs-warn.hidden { display:none; }
+  .gs-btns { display:flex; gap:8px; margin-top:10px; }
+  .gs-btns .btn { flex:1; padding:11px; font-size:12px; }
+
+  .toast { position:fixed; left:50%; bottom:76px; transform:translateX(-50%) translateY(10px); background:#262b35; border:1px solid #3a404d; color:var(--tx2); padding:9px 15px; border-radius:20px; font-size:11px; z-index:60; opacity:0; pointer-events:none; transition:.22s; white-space:nowrap; max-width:88%; overflow:hidden; text-overflow:ellipsis; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .loading { display:inline-block; width:11px;height:11px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-1px;margin-right:5px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="statusbar">
+    <span id="clock">9:41</span>
+    <span class="sb-ic">
+      <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#e8eaee"/><rect x="4.5" y="6" width="3" height="6" rx="1" fill="#e8eaee"/><rect x="9" y="3" width="3" height="9" rx="1" fill="#e8eaee"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="#e8eaee"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 4.5 Q8 -1 15 4.5" stroke="#e8eaee" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M3.5 7.2 Q8 3.2 12.5 7.2" stroke="#e8eaee" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#e8eaee"/></svg>
+      <svg width="24" height="12" viewBox="0 0 24 12"><rect x="0.5" y="0.5" width="20" height="11" rx="3" stroke="#e8eaee" stroke-width="1" fill="none" opacity=".5"/><rect x="2.5" y="2.5" width="14" height="7" rx="1.5" fill="#e8eaee"/><rect x="22" y="4" width="2" height="4" rx="1" fill="#e8eaee" opacity=".5"/></svg>
+    </span>
+  </div>
+  <header class="appbar">
+    <div class="logo">整</div>
+    <div class="tt">
+      <div class="brand">账号物品整理</div>
+      <div class="sub">多账号背包物品查看 · 负重 / 银贝 / 铜贝 / 道具 / 药品 / 宝石</div>
+    </div>
+    <div class="ver">v1.0</div>
+  </header>
+
+  <main class="scroll" id="scroll">
+    <!-- 汇总 -->
+    <section class="page" id="page-sum">
+      <div class="card">
+        <div class="card-hd"><span class="card-title">账号管理</span><span class="hint" id="acct-stat">—</span></div>
+        <input class="inp" id="url-inp" placeholder="粘贴该账号的任意游戏页面URL…">
+        <div class="btn-row">
+          <button class="btn primary" id="btn-add">识别并添加</button>
+          <button class="btn ghost" id="read-all">更新数据</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lb">已读取账号</div><div class="vl" id="k-acc">0</div><div class="sub" id="k-acc-sub">共 0 个账号</div></div>
+        <div class="kpi click" data-detail="weight"><div class="lb">负重合计 <em>明细 ›</em></div><div class="vl" id="k-w">0 <small>/ 0</small></div><div class="bar warn" id="k-w-bar"><i style="width:0%"></i></div></div>
+        <div class="kpi click" data-detail="silver"><div class="lb">银贝合计 <em>明细 ›</em></div><div class="vl" id="k-s">0</div><div class="sub">全部账号累计</div></div>
+        <div class="kpi click" data-detail="copper"><div class="lb">铜贝合计 <em>明细 ›</em></div><div class="vl" id="k-c">0</div><div class="sub">全部账号累计</div></div>
+      </div>
+
+      <div class="ctabs" id="sum-cats">
+        <div class="ctab act" data-cat="道具">道具</div>
+        <div class="ctab" data-cat="药品">药品</div>
+        <div class="ctab" data-cat="宝石">宝石</div>
+      </div>
+      <input class="search" id="search-sum" placeholder="模糊搜索：物品名 / 账号 / 标记…">
+      <div class="sec-title"><b>物品汇总</b><span id="sum-count">0 种</span></div>
+      <div id="sum-list"></div>
+      <div class="sec-title" style="margin-top:10px"><b>状态</b></div>
+      <div class="card" style="padding:10px 12px"><span class="hint" id="sum-log" style="color:var(--mut)"></span></div>
+    </section>
+
+    <!-- 单独账号 -->
+    <section class="page hidden" id="page-single">
+      <div class="card" style="padding:11px 12px">
+        <div class="card-hd" style="margin-bottom:7px"><span class="card-title">选择账号</span><span class="hint">横向滑动查看更多</span></div>
+        <div class="acct-scroll" id="acct-chips"></div>
+        <div class="btn-row" style="margin-top:4px">
+          <button class="btn primary" id="read-one">读取本号</button>
+          <button class="btn danger" id="btn-del">删除账号</button>
+          <button class="btn ghost" id="btn-gs">挂刷辅助</button>
+        </div>
+      </div>
+      <div class="big-kpi">
+        <div class="lb">负重 · <b id="sk-name">—</b><span id="sk-pct">—</span></div>
+        <div class="vl" id="sk-w">— <small>/ —</small></div>
+        <div class="bar" id="sk-w-bar"><i style="width:0%"></i></div>
+      </div>
+      <div class="mini-grid" style="margin-bottom:11px">
+        <div class="kpi"><div class="lb">银贝</div><div class="vl" id="sk-s">—</div></div>
+        <div class="kpi"><div class="lb">铜贝</div><div class="vl" id="sk-c">—</div></div>
+      </div>
+      <div class="ctabs" id="single-cats">
+        <div class="ctab act" data-cat="道具">道具</div>
+        <div class="ctab" data-cat="药品">药品</div>
+        <div class="ctab" data-cat="宝石">宝石</div>
+      </div>
+      <input class="search" id="search-single" placeholder="模糊搜索：物品名 / 标记…">
+      <div class="sec-title"><b id="single-title">物品清单</b><span id="single-count">0 种</span></div>
+      <div id="single-list"></div>
+      <div class="sec-title" style="margin-top:10px"><b>状态</b></div>
+      <div class="card" style="padding:10px 12px"><span class="hint" id="single-log" style="color:var(--mut)"></span></div>
+    </section>
+
+    <!-- 日志 -->
+    <section class="page hidden" id="page-log">
+      <div class="card">
+        <div class="card-hd"><span class="card-title">赠送日志</span><span class="hint" id="log-title">—</span></div>
+        <div class="log-box" id="log-box">（暂无赠送记录）</div>
+        <div class="btn-row"><button class="btn" id="log-clear">清空日志</button></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">说明</span></div>
+        <div class="hint" style="line-height:1.9;color:var(--mut)">点击「单独账号」页物品卡片中的目标账号，即可填写赠送数量并完成赠送；每一次操作的过程与结果都会记录在此日志中。所有数据仅保存在本机浏览器，服务器不留存。</div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <div class="tb active" data-page="sum">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="11.5" y="2" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="2" y="11.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="11.5" y="11.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg><span>汇总</span>
+    </div>
+    <div class="tb" data-page="single">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="7" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 17c0-3.3 2.9-5.6 6.5-5.6s6.5 2.3 6.5 5.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>单独账号</span>
+    </div>
+    <div class="tb" data-page="log">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M6 5h11M6 10h11M6 15h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="2.6" cy="5" r="1" fill="currentColor"/><circle cx="2.6" cy="10" r="1" fill="currentColor"/><circle cx="2.6" cy="15" r="1" fill="currentColor"/></svg><span>日志</span>
+    </div>
+  </nav>
+</div>
+
+<!-- 明细抽屉 -->
+<div class="mask hidden" id="detail-mask">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-hd"><h3 id="m-title">明细</h3><span class="sheet-x" id="m-close">×</span></div>
+    <div class="sheet-desc" id="m-desc"></div>
+    <table class="sheet-tbl"><thead><tr id="m-head"></tr></thead><tbody id="m-body"></tbody></table>
+  </div>
+</div>
+
+<!-- 赠送抽屉 -->
+<div class="mask hidden" id="gift-mask">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-hd"><h3 id="gift-title">赠送给</h3><span class="sheet-x" id="gift-x">×</span></div>
+    <div class="sheet-desc">填写本次赠送的物品数量</div>
+    <div class="gift-info">物品：<b id="gift-item">—</b><br>当前持有：<b id="gift-own">—</b></div>
+    <div class="qty-row">
+      <label>赠送数量</label>
+      <input class="inp" id="gift-qty" type="number" min="1" value="1">
+      <span class="rng" id="gift-range">范围 1–1</span>
+    </div>
+    <div class="err" id="gift-err" style="display:none"></div>
+    <div class="sheet-btns">
+      <button class="btn" id="gift-cancel">取消</button>
+      <button class="btn primary" id="gift-ok">确认赠送</button>
+    </div>
+  </div>
+</div>
+
+<!-- 挂刷辅助抽屉 -->
+<div class="mask hidden" id="gs-mask">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-hd"><h3 id="gs-title">挂刷辅助</h3><span class="sheet-x" id="gs-x">×</span></div>
+    <div class="sheet-desc" style="margin-bottom:9px">账号：<b id="gs-acct" style="color:var(--yellow)">—</b> · 每号独立保存上次配置 · 统计击杀不写日志</div>
+
+    <div class="gs-stat">
+      <div class="gs-cell"><div class="lb">状态</div><div class="vl off" id="gs-st">未运行</div></div>
+      <div class="gs-cell"><div class="lb">本次击杀</div><div class="vl" id="gs-kills">0</div></div>
+      <div class="gs-cell"><div class="lb">目标 / 时长</div><div class="vl" id="gs-goal" style="font-size:12px">不限 / 00:00</div></div>
+    </div>
+
+    <div class="gs-note">
+      <b>挂刷辅助功能说明：</b>只需要输入修装地址，页面地址直接读取识别用户的URL。需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，匹配到，执行攻击指令）。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>每一个账号单独存储上一次使用记录。<br>
+      <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
+    </div>
+
+    <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
+    <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="25" placeholder="攻击与页面刷新统一间隔（ms，如 500）"></div>
+    <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
+    <div class="gs-row">
+      <label class="ck"><input type="checkbox" id="gs-potion-ck">启用万能药</label>
+      <input class="inp" id="gs-potion" placeholder="触发状态，英文 ; 隔开，如 诅咒9;诅咒10;">
+    </div>
+    <div class="gs-row">
+      <label class="ck"><input type="checkbox" id="gs-repair-ck">启用修装</label>
+      <input class="inp" id="gs-repair" placeholder="输入修装地址，直接调用">
+    </div>
+    <div class="gs-row gs-sub"><input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" placeholder="修装间隔(分钟)，如 5"></div>
+
+    <div class="gs-warn hidden" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
+    <div class="gs-btns"><button class="btn primary" id="gs-toggle">开始挂刷</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/vconsole.min.js"></script>
+<script src="js/forge.min.js"></script>
+<script src="js/config.js"></script>
+<script>
+// VConsole：移动端调试（查看 localStorage / 网络 / 日志）。上线后如需关闭，注释下面两行即可。
+if (window.VConsole) { try { new VConsole(); } catch(e){} }
+
+/* ==================== 本地存储层（localStorage，无数据库）==================== */
+var LS = {
+  k: { order:'azz_order', roles:'azz_roles', bag:'azz_bag', logs:'azz_logs', gs:'azz_guashua' },
+  get: function(key, def){ try{ var v=localStorage.getItem(key); return v?JSON.parse(v):def; }catch(e){ return def; } },
+  set: function(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){ toast('本地存储写入失败'); } }
+};
+var ORDER = LS.get(LS.k.order, []);
+var ROLES = LS.get(LS.k.roles, {});
+var BAG   = LS.get(LS.k.bag, {});
+var LOGS  = LS.get(LS.k.logs, {});
+var GS_ALL = LS.get(LS.k.gs, {});   // 每账号独立保存上一次挂刷配置
+function saveOrder(){ LS.set(LS.k.order, ORDER); }
+function saveRoles(){ LS.set(LS.k.roles, ROLES); }
+function saveBag(){ LS.set(LS.k.bag, BAG); }
+function saveLogs(){ LS.set(LS.k.logs, LOGS); }
+function saveGsAll(){ LS.set(LS.k.gs, GS_ALL); }
+
+var cur = ORDER[0] || '';
+var sumCat='道具', singleCat='道具', sumQ='', singleQ='';
+var CATS = ['道具','药品','宝石'];
+var $ = function(id){ return document.getElementById(id); };
+var fmt = function(n){ return (n||0).toLocaleString('en-US'); };
+var meta = function(n){ return (BAG[n] && BAG[n].meta) || {}; };
+function toast(msg, isHtml){ var el=$('toast'); if(isHtml) el.innerHTML=msg; else el.textContent=msg; el.classList.add('show'); clearTimeout(window.__tt); window.__tt=setTimeout(function(){el.classList.remove('show');},2200); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+/* ==================== 加密与请求层 ==================== */
+function b64(bytes){ return forge.util.encode64(bytes); }
+function randomHex(nbytes){ return forge.util.bytesToHex(forge.random.getBytesSync(nbytes)); }
+
+/** 混合加密：AES-256-CBC 加密载荷，RSA-OAEP 加密 AES key */
+function encryptRequest(action, url, extras){
+  extras = extras || {};
+  var ts = Math.floor(Date.now()/1000);
+  var nonce = randomHex(16); // 32 位十六进制
+  var payload = { a:action, u:url, n:nonce, x:extras };
+  var plain = JSON.stringify(payload);
+
+  var aesKey = forge.random.getBytesSync(32);
+  var iv = forge.random.getBytesSync(16);
+  var cipher = forge.cipher.createCipher('AES-CBC', aesKey);
+  cipher.start({ iv: iv });
+  cipher.update(forge.util.createBuffer(plain, 'utf8'));
+  cipher.finish();
+
+  var pub = forge.pki.publicKeyFromPem(window.APP_PUBKEY);
+  var ek = pub.encrypt(aesKey, 'RSA-OAEP', { md: forge.md.sha1.create() });
+
+  // 签名（与后端 JSON 编码保持一致：对象编码、不转义 unicode/斜杠）
+  var signStr = action + '|' + url + '|' + ts + '|' + nonce + '|' + JSON.stringify(extras);
+  var hm = forge.hmac.create();
+  hm.start('sha256', window.APP_HMAC);
+  hm.update(forge.util.encodeUtf8(signStr));
+  var sig = hm.digest().toHex();
+
+  return { ts:ts, ek:b64(ek), iv:b64(iv), ct:b64(cipher.output.getBytes()), sig:sig };
+}
+
+/** 统一 API 调用 */
+function api(action, url, extras, silent){
+  var body = encryptRequest(action, url||'', extras||{});
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 45000) : null;
+  var opt = {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  };
+  if(ctl) opt.signal = ctl.signal;
+  return fetch('api/index.php', opt).then(function(r){ return r.json(); }).then(function(res){
+    clearTimeout(timer);
+    if(res.code !== 0){ throw new Error(res.msg || '请求失败'); }
+    return res;
+  }).catch(function(e){
+    clearTimeout(timer);
+    var msg = (e && e.name === 'AbortError') ? '服务器响应超时，请稍后重试' : (e.message || '网络错误');
+    if(!silent) toast(msg);
+    throw (e && e.name === 'AbortError') ? new Error(msg) : e;
+  });
+}
+
+function busy(on, msg){
+  clearTimeout(window.__busyGuard);
+  window.__busy = on;
+  if(on){
+    toast('<span class="loading"></span>'+esc(msg), true);
+    // 保险: 任何异常路径未释放锁时自动解锁, 避免读取按钮永久无反应
+    window.__busyGuard = setTimeout(function(){ window.__busy = false; }, 60000);
+  }
+}
+
+/* ==================== 汇总 ==================== */
+function renderSumKpi(){
+  var read = ORDER.filter(function(n){ return BAG[n]; });
+  var wc=0,wm=0,sv=0,cp=0;
+  read.forEach(function(n){ var m=meta(n); wc+=m.weight_cur||0; wm+=m.weight_max||0; sv+=m.silver||0; cp+=m.copper||0; });
+  $('k-acc').textContent = read.length;
+  $('k-acc-sub').textContent = '共 '+ORDER.length+' 个账号';
+  $('acct-stat').textContent = read.length+' / '+ORDER.length+' 已读取';
+  var pct = wm? Math.round(wc/wm*100):0;
+  $('k-w').innerHTML = fmt(wc)+' <small>/ '+fmt(wm)+'</small>';
+  var bar=$('k-w-bar'); bar.className='bar'+(pct>=90?' hot':(pct>=80?' warn':''));
+  bar.querySelector('i').style.width=pct+'%';
+  $('k-s').textContent=fmt(sv); $('k-c').textContent=fmt(cp);
+  window.__sumMeta={wc:wc,wm:wm,sv:sv,cp:cp,read:read};
+}
+function renderSum(){
+  var agg={};
+  ORDER.forEach(function(n){
+    if(!BAG[n]) return;
+    (BAG[n].tabs && BAG[n].tabs[sumCat] || []).forEach(function(it){
+      var nm=it.name, q=it.qty||1;
+      if(!agg[nm]) agg[nm]={total:0,src:{}};
+      agg[nm].total+=q; agg[nm].src[n]=(agg[nm].src[n]||0)+q;
+    });
+  });
+  var rows=Object.keys(agg).map(function(k){return {name:k,total:agg[k].total,src:agg[k].src};});
+  rows.sort(function(a,b){return b.total-a.total;});
+  var terms=sumQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  rows=rows.filter(function(r){
+    var key=(r.name+' '+sumCat+' '+Object.keys(r.src).join(' ')).toLowerCase();
+    return terms.every(function(t){return key.indexOf(t)>=0;});
+  });
+  $('sum-list').innerHTML = rows.length ? rows.map(function(r,i){
+    var srcs=Object.keys(r.src).sort(function(a,b){return r.src[b]-r.src[a];}).map(function(n){
+      return '<span class="src-chip">'+esc(n)+' <b>×'+fmt(r.src[n])+'</b></span>';
+    }).join('');
+    return '<div class="item"><div class="item-top"><span class="idx">'+(i+1)+'</span>'+
+      '<span class="nm" title="'+esc(r.name)+'">'+esc(r.name)+'</span>'+
+      '<span class="tag cat">'+sumCat+'</span><span class="qty">×'+fmt(r.total)+'</span></div>'+
+      '<div class="src-line">'+srcs+'</div></div>';
+  }).join('') : '<div class="empty">'+(window.__sumMeta.read.length?'没有匹配的物品':'请先添加账号并更新数据')+'</div>';
+  $('sum-count').textContent=rows.length+' 种';
+  $('sum-log').textContent=window.__sumMeta.read.length+' 个账号读取完成 · 当前【'+sumCat+'】共 '+rows.length+' 种物品';
+}
+
+/* ==================== 单独账号 ==================== */
+function renderAcctChips(){
+  $('acct-chips').innerHTML = ORDER.map(function(n){
+    var on = n===cur?' on':'', read = BAG[n]?' read':' unread';
+    return '<div class="acct-chip'+on+read+'" data-acct="'+esc(n)+'"><i class="d"></i>'+esc(n)+'</div>';
+  }).join('') || '<div class="hint">暂无账号，请到汇总页添加</div>';
+  Array.prototype.forEach.call($('acct-chips').querySelectorAll('.acct-chip'), function(c){
+    c.addEventListener('click', function(){
+      cur=c.getAttribute('data-acct');
+      // 挂刷弹框打开时切换账号: 运行中先停止, 并同步弹框为当前账号
+      if(!$('gs-mask').classList.contains('hidden')){
+        if(gsRun) gsStop('切换账号，挂刷已自动停止');
+        gsLoad();
+      }
+      renderAcctChips(); renderSingle(); renderLog();
+    });
+  });
+}
+function renderSingleKpi(){
+  var m=meta(cur);
+  $('sk-name').textContent=cur||'—';
+  var pct=m.weight_max?Math.round((m.weight_cur||0)/m.weight_max*100):0;
+  $('sk-w').innerHTML=fmt(m.weight_cur)+' <small>/ '+fmt(m.weight_max)+'</small>';
+  $('sk-pct').textContent='占用 '+pct+'%';
+  var bar=$('sk-w-bar'); bar.className='bar'+(pct>=90?' hot':(pct>=80?' warn':''));
+  bar.querySelector('i').style.width=pct+'%';
+  $('sk-s').textContent=fmt(m.silver||0); $('sk-c').textContent=fmt(m.copper||0);
+}
+function renderSingle(){
+  renderSingleKpi();
+  var isGem=singleCat==='宝石';
+  var d=BAG[cur];
+  var items=(d && d.tabs && d.tabs[singleCat])?d.tabs[singleCat].slice():[];
+  items=items.map(function(it){return {name:it.name,qty:it.qty||1};});
+  items.sort(function(a,b){return b.qty-a.qty;});
+  var terms=singleQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  items=items.filter(function(it){return terms.every(function(t){return it.name.toLowerCase().indexOf(t)>=0;});});
+  var others=ORDER.filter(function(n){return n!==cur;});
+  $('single-list').innerHTML = items.length ? items.map(function(it,i){
+    var gift=isGem?'':'<div class="gift-line"><span class="gift-label">赠送给</span>'+others.map(function(n){
+      return '<span class="gift-chip" data-item="'+esc(it.name)+'" data-own="'+it.qty+'" data-to="'+esc(n)+'">'+esc(n)+'</span>';
+    }).join('')+'</div>';
+    return '<div class="item"><div class="item-top"><span class="idx">'+(i+1)+'</span>'+
+      '<span class="nm" title="'+esc(it.name)+'">'+esc(it.name)+'</span>'+
+      '<span class="tag cat">'+singleCat+'</span><span class="qty">×'+fmt(it.qty)+'</span></div>'+gift+'</div>';
+  }).join('') : '<div class="empty">'+(d?'没有匹配的物品':(cur?'该账号尚未读取，请先点「读取本号」':'请先添加账号'))+'</div>';
+  $('single-count').textContent=items.length+' 种';
+  $('single-title').textContent=(cur||'—')+' · 物品清单';
+  $('single-log').textContent=(d&&d.time?d.time:'')+' '+cur+' · 当前【'+singleCat+'】'+items.length+' 种物品';
+  Array.prototype.forEach.call($('single-list').querySelectorAll('.gift-chip'), function(g){
+    g.addEventListener('click', function(){ openGift(g.getAttribute('data-item'), parseInt(g.getAttribute('data-own'),10), g.getAttribute('data-to')); });
+  });
+}
+
+/* ==================== 日志 ==================== */
+function colorLog(s){
+  return esc(s)
+    .replace(/【成功】/g,'<span style="color:#5fc08a">【成功】</span>')
+    .replace(/【失败】/g,'<span style="color:#e06c75">【失败】</span>')
+    .replace(/【开始】/g,'<span style="color:#7fb8e8">【开始】</span>');
+}
+function renderLog(){
+  $('log-title').textContent = cur?('日志/'+cur+'.log'):'—';
+  $('log-box').innerHTML = colorLog((LOGS[cur]||'').trim()) || '<span style="color:var(--dim2)">（暂无赠送记录）</span>';
+}
+
+/* ==================== 明细抽屉 ==================== */
+var detailMap={
+  weight:{title:'负重明细',desc:'各账号当前负重 / 上限 / 占用率',head:['账号','当前','上限','占用'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){var m=meta(n);var c=m.weight_cur||0,mx=m.weight_max||0;return [n,fmt(c),fmt(mx),(mx?Math.round(c/mx*100):0)+'%'];});
+      rs.push(['合计',fmt(x.wc),fmt(x.wm),(x.wm?Math.round(x.wc/x.wm*100):0)+'%']);return rs;}},
+  silver:{title:'银贝明细',desc:'各账号银贝余额',head:['账号','银贝'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){return [n,fmt(meta(n).silver||0)];});rs.push(['合计',fmt(x.sv)]);return rs;}},
+  copper:{title:'铜贝明细',desc:'各账号铜贝余额',head:['账号','铜贝'],
+    rows:function(){var x=window.__sumMeta;var rs=x.read.map(function(n){return [n,fmt(meta(n).copper||0)];});rs.push(['合计',fmt(x.cp)]);return rs;}}
+};
+Array.prototype.forEach.call(document.querySelectorAll('.kpi.click'), function(k){
+  k.addEventListener('click',function(){
+    var d=detailMap[k.getAttribute('data-detail')];
+    $('m-title').textContent=d.title; $('m-desc').textContent=d.desc;
+    $('m-head').innerHTML=d.head.map(function(h){return '<th>'+h+'</th>';}).join('');
+    $('m-body').innerHTML=d.rows().map(function(r){
+      return '<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(function(v){return '<td class="num">'+v+'</td>';}).join('')+'</tr>';
+    }).join('');
+    $('detail-mask').classList.remove('hidden');
+  });
+});
+$('m-close').addEventListener('click',function(){$('detail-mask').classList.add('hidden');});
+$('detail-mask').addEventListener('click',function(e){if(e.target===$('detail-mask'))$('detail-mask').classList.add('hidden');});
+
+/* ==================== 赠送抽屉 ==================== */
+var giftCtx=null, giftSending=false;
+function closeGift(){ $('gift-mask').classList.add('hidden'); }
+function openGift(item,own,to){
+  var max=Math.max(1,Math.min(1000,own));
+  giftCtx={item:item,own:own,to:to,max:max};
+  $('gift-title').textContent='赠送给 '+to;
+  $('gift-item').textContent=item; $('gift-own').textContent='×'+fmt(own);
+  var q=$('gift-qty'); q.max=max; q.value=1;
+  $('gift-range').textContent='范围 1–'+fmt(max);
+  $('gift-err').style.display='none';
+  $('gift-mask').classList.remove('hidden');
+}
+$('gift-x').addEventListener('click',closeGift);
+$('gift-cancel').addEventListener('click',closeGift);
+$('gift-mask').addEventListener('click',function(e){if(e.target===$('gift-mask'))closeGift();});
+$('gift-ok').addEventListener('click',function(){
+  if(giftSending) return;
+  var v=parseInt($('gift-qty').value,10), err=$('gift-err');
+  if(isNaN(v)||v<1||v>giftCtx.max){ err.textContent='请输入 1 到 '+fmt(giftCtx.max)+' 之间的整数'; err.style.display='block'; return; }
+  err.style.display='none';
+  var item=giftCtx.item, to=giftCtx.to, qty=v, sender=cur, url=ROLES[cur]&&ROLES[cur].url;
+  if(!url){ toast('当前账号没有URL'); return; }
+  giftSending=true;
+  $('gift-ok').innerHTML='<span class="loading"></span>赠送中…';
+  var head='['+new Date().toLocaleString('zh-CN',{hour12:false})+'] 【开始】赠送 '+item+' ×'+qty+' → '+to+'\n';
+  api('gift', url, {to:to,item:item,cat:singleCat,qty:qty}, true).then(function(res){
+    var logs=(res.logs||[]).join('\n');
+    LOGS[sender]=head+logs+'\n['+new Date().toLocaleString('zh-CN',{hour12:false})+'] 【成功】赠送 '+item+' ×'+qty+' → '+to+'\n'+(LOGS[sender]||'');
+    saveLogs(); renderLog(); closeGift(); toast('赠送成功');
+    // 成功后自动重读本号
+    return api('read', url, {}, true).then(function(r2){ BAG[sender]=r2.bag; saveBag(); renderSingleKpi(); renderSingle(); renderSumKpi(); renderSum(); });
+  }).catch(function(e){
+    LOGS[sender]=head+'['+new Date().toLocaleString('zh-CN',{hour12:false})+'] 【失败】赠送 '+item+' ×'+qty+' → '+to+' —— '+e.message+'\n'+(LOGS[sender]||'');
+    saveLogs(); renderLog(); toast('赠送失败：'+e.message);
+  }).then(function(){ giftSending=false; $('gift-ok').textContent='确认赠送'; });
+});
+
+/* ==================== 挂刷辅助 ==================== */
+var GS_BASE = 'http://zh.mxsjol.xin:8092/game/g.g';
+var GS_HOST = 'http://zh.mxsjol.xin:8092';
+var GS_NAV_SKIP = ['返回游戏','返回','继续','状态','物品','装备','刷新','帮助','聊天',
+  '排行','军团','好友','宠物','队伍','任务','查看','下一页','上一页','返回上页','跳转',
+  '确定','取消','关闭','攻击','撤退','撤离','使用','万能药','神圣药水','体力宝',
+  '养牛场','花场','城内地图','登录','传送','离开','小M报时','交易','地图','背包','系统','设置'];
+var gsRun = false, gsEff = null, gsKills = 0, gsStartTs = 0, gsTick = null, gsLastRepair = 0;
+
+function gsResolve(href){
+  if(!href) return GS_BASE;
+  if(/^https?:\/\//i.test(href)) return href;
+  if(href.charAt(0)==='?') return GS_BASE + href;
+  if(href.charAt(0)==='/') return GS_HOST + href;
+  return GS_BASE + href;
+}
+function gsDeadHref(h){ return !h || /^(javascript:|mailto:|#)/i.test(h); }
+function gsAnchors(html){
+  var d = document.createElement('div'); d.innerHTML = html || '';
+  var out = [];
+  Array.prototype.forEach.call(d.querySelectorAll('a'), function(a){
+    var t = (a.textContent || '').replace(/\s+/g,' ').trim();
+    var h = a.getAttribute('href') || '';
+    if(t && h) out.push([t,h]);
+  });
+  // 兜底：整页 HTML 含 <html>/<head>/<body> 且 href 无引号时, 部分浏览器 innerHTML 会丢链接
+  if(!out.length && /<a\b/i.test(html || '')){
+    var re = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi, m;
+    while((m = re.exec(html))){
+      var t = m[4].replace(/<[^>]+>/g,'').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').trim();
+      var h = m[1] || m[2] || m[3] || '';
+      if(t && h) out.push([t,h]);
+    }
+  }
+  return out;
+}
+function gsText(html){
+  var d = document.createElement('div'); d.innerHTML = html || '';
+  Array.prototype.forEach.call(d.querySelectorAll('script,style'), function(x){ x.parentNode.removeChild(x); });
+  return (d.textContent || '').replace(/\s+/g,' ').trim();
+}
+function gsExact(html, text){
+  var a = gsAnchors(html).filter(function(p){return p[0]===text;})[0];
+  return a ? a[1] : null;
+}
+// 结算页的继续类按钮: 点击其中任意一个即记 1 只击杀
+var GS_CONTINUE_WORDS = ['继续','继续战斗'];
+function gsContinue(html){
+  var list = gsAnchors(html).filter(function(p){ return !gsDeadHref(p[1]); });
+  for(var i=0;i<GS_CONTINUE_WORDS.length;i++){
+    var w = GS_CONTINUE_WORDS[i];
+    for(var j=0;j<list.length;j++){
+      var t = list[j][0].replace(/[!！。.\s]+$/,'');
+      if(t === w) return list[j];
+    }
+  }
+  return null;
+}
+function gsFindAnchor(html, kw){
+  var a = gsAnchors(html).filter(function(p){return !gsDeadHref(p[1]) && p[0].indexOf(kw)>=0;})[0];
+  return a || null;
+}
+function gsSegment(html, a, b){
+  var i = (html || '').indexOf(a);
+  if(i < 0) return '';
+  i += a.length;
+  var j = b ? html.indexOf(b, i) : -1;
+  return j > 0 ? html.slice(i, j) : html.slice(i);
+}
+function gsFindMonster(html, name){
+  // 0) 普通地图页(有「你看到…请选择路口」): 只在此区间点怪, 没有就返回 null 去刷新,
+  //    绝不误点「山边/紫石林」等路口或底部导航
+  // 1) 非此结构的页面(如活动页): 全页先排除含导航词的链接;
+  // 2) 再放宽为只排除文字本身即导航词(兼容带状态后缀怪物)
+  var want = (name || '').trim().toLowerCase();
+  if(!want) return null;
+  var seg = gsSegment(html, '你看到', '请选择路口') || gsSegment(html, '你看到', '请选择');
+  if(seg){
+    var sl = gsAnchors(seg).filter(function(p){ return !gsDeadHref(p[1]); });
+    for(var k=0;k<sl.length;k++){
+      var st = sl[k][0], sSkip = false;
+      for(var q=0;q<GS_NAV_SKIP.length;q++){ if(st.indexOf(GS_NAV_SKIP[q])>=0){ sSkip=true; break; } }
+      if(!sSkip && st.toLowerCase().indexOf(want)>=0) return sl[k];
+    }
+    return null;
+  }
+  var list = gsAnchors(html).filter(function(p){ return !gsDeadHref(p[1]); });
+  for(var i=0;i<list.length;i++){
+    var t = list[i][0], skip = false;
+    for(var j=0;j<GS_NAV_SKIP.length;j++){ if(t.indexOf(GS_NAV_SKIP[j])>=0){ skip=true; break; } }
+    if(!skip && t.toLowerCase().indexOf(want)>=0) return list[i];
+  }
+  for(var i=0;i<list.length;i++){
+    if(GS_NAV_SKIP.indexOf(list[i][0])<0 && list[i][0].toLowerCase().indexOf(want)>=0) return list[i];
+  }
+  return null;
+}
+function gsBadStatus(html, tokens){
+  var m = /你状态\s*[:：][^（(]{0,10}[（(]([^)）]*)[)）]/.exec(gsText(html));
+  var seg = m ? m[1] : '';
+  if(!seg) return '';
+  for(var i=0;i<tokens.length;i++) if(tokens[i] && seg.indexOf(tokens[i])>=0) return tokens[i];
+  return '';
+}
+function gsIsAnomaly(html){
+  // 注意: 「阵亡」不能单字词命中——活动规则/聊天里常有「超时或阵亡后不能再次进入」
+  var t = gsText(html);
+  if(/战斗机|反应不过来|网络异常|正在授权|野怪不存在|已消失|押镖期间/.test(t)) return true;
+  if(gsExact(html,'攻击') || t.indexOf('你战胜了')>=0 || gsContinue(html)) return false;
+  return /你已经阵亡|你已阵亡|已经受伤|请先治疗/.test(t);
+}
+function gsSleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function gsGet(url){
+  if(!gsRun) return Promise.resolve('');
+  return gsSleep(gsEff.rate).then(function(){
+    if(!gsRun) return '';
+    return api('grab', url, {}, true).then(function(r){ return r.html || ''; })
+      .catch(function(){ return ''; });
+  });
+}
+function gsUpdateStat(status){
+  $('gs-st').textContent = status || (gsRun ? '挂刷中' : '未运行');
+  $('gs-st').className = 'vl ' + (gsRun ? 'on' : 'off');
+  $('gs-kills').textContent = gsKills;
+  var el = gsStartTs ? Math.floor((Date.now()-gsStartTs)/1000) : 0;
+  var goal = gsEff && gsEff.target ? gsEff.target : '不限';
+  $('gs-goal').textContent = goal + ' / ' + String(Math.floor(el/60)).padStart(2,'0') + ':' + String(el%60).padStart(2,'0');
+  $('gs-warn').classList.toggle('hidden', !gsRun);
+  $('gs-toggle').textContent = gsRun ? '停止挂刷' : '开始挂刷';
+  $('gs-toggle').className = 'btn ' + (gsRun ? 'danger' : 'primary');
+}
+function gsLoad(){
+  // 切换账号 / 重新打开面板时清零上一次的统计与生效配置, 避免沿用上一账号的击杀和时长
+  gsRun = false;
+  if(gsTick){ clearInterval(gsTick); gsTick = null; }
+  gsEff = null; gsKills = 0; gsStartTs = 0; gsLastRepair = 0;
+  var c = GS_ALL[cur] || {};
+  $('gs-acct').textContent = cur || '—';
+  $('gs-monster').value = c.monster || '';
+  $('gs-rate').value = c.rate || '';
+  $('gs-target').value = c.target || '';
+  $('gs-potion-ck').checked = !!c.potionOn;
+  $('gs-potion').value = c.potion || '';
+  $('gs-repair-ck').checked = !!c.repairOn;
+  $('gs-repair').value = c.repairUrl || '';
+  $('gs-repair-min').value = c.repairMin || '';
+  gsUpdateStat('未运行');
+}
+function gsReadCfg(){
+  return {
+    monster: $('gs-monster').value.trim(), rate: $('gs-rate').value.trim(),
+    target: $('gs-target').value.trim(),
+    potionOn: $('gs-potion-ck').checked, potion: $('gs-potion').value.trim(),
+    repairOn: $('gs-repair-ck').checked, repairUrl: $('gs-repair').value.trim(),
+    repairMin: $('gs-repair-min').value.trim()
+  };
+}
+function gsStop(msg){
+  gsRun = false;
+  if(gsTick){ clearInterval(gsTick); gsTick = null; }
+  gsUpdateStat('已停止');
+  if(msg) toast(msg);
+}
+function gsLoop(startUrl){
+  var u = startUrl;
+  function step(page){
+    if(!gsRun) return;
+    if(gsEff.target > 0 && gsKills >= gsEff.target){ gsStop('已击杀 ' + gsEff.target + ' 只，停止挂刷'); return; }
+    var t = gsText(page);
+    // 1) 防刷 / 网络异常 → 点返回游戏
+    if(/战斗机|反应不过来|网络异常|正在授权/.test(t)){
+      gsUpdateStat('异常·返回游戏');
+      var b = gsExact(page,'返回游戏') || gsExact(page,'返回');
+      if(b && !gsDeadHref(b)) u = gsResolve(b);
+      return gsGet(u).then(step);
+    }
+    // 2) 结算页 → 点击「继续」/「继续战斗」→ 记 1 只 → 继续点怪
+    //    击杀计数严格以成功点击继续类链接为准, 不凭正文「你战胜了」直接计数
+    var atk = gsExact(page,'攻击'), cont = gsContinue(page);
+    if(cont && (!atk || page.indexOf('你战胜了')>=0)){
+      var cu = gsResolve(cont[1]);
+      return gsGet(cu).then(function(np){
+        if(!gsRun) return;
+        if(!np) return step(page);   // 点击失败不计数, 重试同一继续链接
+        gsKills++; gsUpdateStat('已击杀 ' + gsKills);
+        if(gsEff.target > 0 && gsKills >= gsEff.target){ gsStop('已击杀 ' + gsEff.target + ' 只，停止挂刷'); return; }
+        u = cu;
+        return step(np);
+      });
+    }
+    // 3) 战斗页 → 按需万能药 → 一直点「攻击」
+    if(atk && !gsDeadHref(atk)){
+      var pStep = Promise.resolve(page);
+      if(gsEff.potionOn){
+        var tokens = gsEff.potion.split(/[;；\r\n]+/).map(function(s){return s.trim();}).filter(Boolean);
+        var bad = gsBadStatus(page, tokens);
+        var med = bad ? gsFindAnchor(page, '万能药') : null;
+        if(med){ gsUpdateStat('使用万能药(' + bad + ')'); pStep = gsGet(gsResolve(med[1])); }
+      }
+      return pStep.then(function(np){
+        if(!gsRun) return;
+        var a2 = gsExact(np, '攻击');
+        if(a2 && !gsDeadHref(a2)){
+          gsUpdateStat('攻击中');
+          u = gsResolve(a2);
+          return gsGet(u).then(step);
+        }
+        return step(np);
+      });
+    }
+    // 4) 其他异常页（野怪消失/受伤/阵亡/押镖锁）→ 点返回游戏
+    //    页面没有返回入口时不要原地空转, 落入后面的点怪/刷新逻辑
+    if(gsIsAnomaly(page)){
+      var b2 = gsExact(page,'返回游戏') || gsExact(page,'返回');
+      if(b2 && !gsDeadHref(b2)){
+        gsUpdateStat('异常·返回游戏');
+        u = gsResolve(b2);
+        return gsGet(u).then(step);
+      }
+    }
+    // 5) 修装间隔 → 直接访问修装URL（不做铁匠铺兜底）
+    if(gsEff.repairOn && Date.now() - gsLastRepair >= gsEff.repairMin * 60000){
+      gsUpdateStat('修装中');
+      gsLastRepair = Date.now();
+      return gsGet(gsEff.repairUrl).then(function(){ return gsGet(u); }).then(step);
+    }
+    // 6) 地图页按怪物名模糊匹配, 点怪开打
+    var ml = gsFindMonster(page, gsEff.monster);
+    if(ml){
+      gsUpdateStat('点怪「' + ml[0] + '」');
+      u = gsResolve(ml[1]);
+      return gsGet(u).then(step);
+    }
+    // 7) 没怪 → 一直刷新（与攻击共用攻击频率）
+    window.__gsLastPage = page;          // 便于在 vConsole 查看当前抓到的页面
+    window.__gsLastAnchors = gsAnchors(page);
+    gsUpdateStat('刷新找怪·' + window.__gsLastAnchors.length + '链');
+    var rf = gsExact(page, '刷新');
+    if(rf && !gsDeadHref(rf)) u = gsResolve(rf);
+    return gsGet(u).then(step);
+  }
+  return gsGet(u).then(function(p){
+    if(!gsRun) return;
+    var back = gsExact(p, '返回游戏');
+    if(back && !gsDeadHref(back)){ u = gsResolve(back); return gsGet(u).then(step); }
+    return step(p);
+  });
+}
+function gsStart(){
+  if(!cur){ toast('请先选择账号'); return; }
+  var cfg = gsReadCfg();
+  if(!cfg.monster){ toast('请输入怪物名称'); return; }
+  var rate = parseInt(cfg.rate, 10);
+  if(isNaN(rate) || rate < 25){ toast('攻击频率不能小于 25 ms'); return; }
+  cfg.rate = rate;
+  cfg.target = cfg.target ? parseInt(cfg.target, 10) : 0;
+  if(cfg.target && (isNaN(cfg.target) || cfg.target < 1)){ toast('击杀数量需为正整数'); return; }
+  if(cfg.repairOn){
+    if(!cfg.repairUrl){ toast('启用修装时请输入修装地址'); return; }
+    cfg.repairMin = parseFloat(cfg.repairMin);
+    if(isNaN(cfg.repairMin) || cfg.repairMin <= 0){ toast('请输入有效的修装间隔（分钟）'); return; }
+  } else cfg.repairMin = 0;
+  // 点击「开始挂刷」即存储该账号配置（每号独立）
+  GS_ALL[cur] = cfg; saveGsAll();
+  gsEff = cfg; gsKills = 0; gsStartTs = Date.now(); gsLastRepair = Date.now(); gsRun = true;
+  gsUpdateStat('启动中');
+  gsTick = setInterval(function(){ if(gsRun) gsUpdateStat(); }, 1000);
+  toast('已保存配置并开始挂刷');
+  var url = ROLES[cur] && ROLES[cur].url;
+  if(!url){ gsStop('当前账号没有URL'); return; }
+  gsLoop(url).catch(function(){ if(gsRun) gsStop('挂刷异常停止'); });
+}
+function gsClose(){ if(gsRun) gsStop('已关闭弹框，挂刷自动停止'); $('gs-mask').classList.add('hidden'); }
+$('btn-gs').addEventListener('click',function(){ if(!cur){ toast('请先选择账号'); return; } gsLoad(); $('gs-mask').classList.remove('hidden'); });
+$('gs-x').addEventListener('click', gsClose);
+$('gs-mask').addEventListener('click',function(e){ if(e.target === $('gs-mask')) gsClose(); });
+$('gs-toggle').addEventListener('click',function(){ if(gsRun) gsStop('已停止挂刷'); else gsStart(); });
+
+/* ==================== 账号操作 ==================== */
+$('btn-add').addEventListener('click',function(){
+  var url=$('url-inp').value.trim();
+  if(!url){ toast('请先粘贴用户URL'); return; }
+  if(/^https?:\/\//.test(url)===false){ toast('URL 需以 http:// 或 https:// 开头'); return; }
+  busy(true,'正在识别角色…');
+  api('identify', url, {}, true).then(function(res){
+    var name=res.name;
+    if(ORDER.indexOf(name)<0){ ORDER.push(name); saveOrder(); }
+    ROLES[name]={url:url}; saveRoles();
+    cur=name; $('url-inp').value='';
+    toast('已添加账号：'+name);
+    renderAcctChips(); renderSumKpi(); renderSum(); renderSingle();
+  }).catch(function(e){ toast('识别失败：'+e.message); }).then(function(){ busy(false); });
+});
+$('btn-del').addEventListener('click',function(){
+  if(!cur){ toast('没有可删除的账号'); return; }
+  if(!confirm('确定删除账号「'+cur+'」？其本地数据也会清除。')) return;
+  var name=cur;
+  ORDER=ORDER.filter(function(n){return n!==name;});
+  delete ROLES[name]; delete BAG[name]; delete LOGS[name]; delete GS_ALL[name];
+  saveOrder(); saveRoles(); saveBag(); saveLogs(); saveGsAll();
+  cur=ORDER[0]||'';
+  toast('已删除：'+name);
+  renderAcctChips(); renderSumKpi(); renderSum(); renderSingle(); renderLog();
+});
+
+function readAccounts(names, done){
+  if(gsRun){ toast('挂刷进行中，请先停止挂刷'); return; }
+  if(window.__busy){ toast('正在读取中，请稍候'); return; }
+  var i=0;
+  function next(){
+    if(i>=names.length){
+      busy(false);
+      toast('全部读取完成'); renderSumKpi(); renderSum(); renderAcctChips(); renderSingle(); return;
+    }
+    var name=names[i++];
+    var url=ROLES[name]&&ROLES[name].url;
+    if(!url){ next(); return; }
+    busy(true,'读取 '+name+' …');
+    $('sum-log').textContent='正在读取 '+name+' …';
+    api('read', url, {}, true).then(function(res){
+      BAG[name]=res.bag; saveBag();
+      $('sum-log').textContent=name+' 读取完成';
+      next();
+    }).catch(function(e){
+      $('sum-log').textContent=name+' 读取失败：'+e.message;
+      toast(name+' 读取失败'); next();
+    });
+  }
+  next();
+}
+$('read-all').addEventListener('click',function(){ readAccounts(ORDER.slice()); });
+$('read-one').addEventListener('click',function(){
+  if(!cur){ toast('请先选择账号'); return; }
+  readAccounts([cur]);
+});
+$('log-clear').addEventListener('click',function(){
+  if(!cur){ toast('请先选择账号'); return; }
+  if(!confirm('确定清空「'+cur+'」的赠送日志？')) return;
+  LOGS[cur]=''; saveLogs(); renderLog(); toast('已清空日志');
+});
+
+/* ==================== 绑定 ==================== */
+function bindCats(id, cb){
+  var w=$(id);
+  Array.prototype.forEach.call(w.querySelectorAll('.ctab'),function(t){
+    t.addEventListener('click',function(){
+      Array.prototype.forEach.call(w.querySelectorAll('.ctab'),function(x){x.classList.remove('act');});
+      t.classList.add('act'); cb(t.getAttribute('data-cat'));
+    });
+  });
+}
+bindCats('sum-cats',function(c){sumCat=c;renderSum();});
+bindCats('single-cats',function(c){singleCat=c;renderSingle();});
+$('search-sum').addEventListener('input',function(e){sumQ=e.target.value;renderSum();});
+$('search-single').addEventListener('input',function(e){singleQ=e.target.value;renderSingle();});
+Array.prototype.forEach.call(document.querySelectorAll('.tb'),function(t){
+  t.addEventListener('click',function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.tb'),function(x){x.classList.remove('active');});
+    t.classList.add('active');
+    var p=t.getAttribute('data-page');
+    ['sum','single','log'].forEach(function(x){$('page-'+x).classList.toggle('hidden',x!==p);});
+    $('scroll').scrollTop=0;
+    if(p==='sum'){renderSumKpi();renderSum();}
+    if(p==='single'){renderAcctChips();renderSingle();}
+    if(p==='log'){renderLog();}
+  });
+});
+function tick(){ var d=new Date(); $('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+tick(); setInterval(tick,30000);
+
+/* ==================== 初始化 ==================== */
+if(!window.forge){ toast('加密库加载失败，请检查 js/forge.min.js'); }
+if(!window.APP_PUBKEY){ toast('配置加载失败，请检查 js/config.js'); }
+renderSumKpi(); renderSum(); renderAcctChips(); renderSingle(); renderLog();
+console.log('[账号物品整理] 初始化完成，账号数:', ORDER.length, '本地数据键:', Object.keys(LS.k));
+</script>
+</body>
+</html>

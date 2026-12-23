@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-账号物品整理 v1.0 · 多账号背包物品查看（纯 HTTP · 只读 + 赠送）
+账号物品整理 v1.1 · 多账号背包物品查看 + 挂刷辅助（纯 HTTP）
 ====================================================================
-本脚本不做任何打副本 / 挂机 —— 只读取已录入账号的背包, 并支持账号间赠送:
   · 每人一个「用户URL」（任意游戏页面URL即可, 自动导航到【我的背包】）
   · 读取: 负重(当前/上限) · 银贝 · 铜贝
   · 读取: 道具 / 药品 / 宝石 三个页签, 自动翻完所有页并合并(同名物品数量相加)
   · 界面: 「汇总」(跨账号合并) + 「单独账号」(单号明细) 两个视图, 均可模糊查询
   · 赠送: 单独账号视图点「赠送给」→ 填数量(≤持有, ≤1000), 后台走游戏内赠送流程
     (好友→查找玩家→赠送物品→核实赠送人→提交→检测负重不足), 宝石类不可赠送
-数据落到 数据/背包数据.json; 账号落到 配置/账号物品整理配置.json。
+  · 挂刷辅助: 顶栏「挂刷辅助」按当前选中账号打开弹框, 按攻击频率统一节奏
+    返回游戏→点怪→点攻击→结算点继续(计1只)→继续点怪; 异常点返回游戏,
+    没怪则刷新; 可选万能药(按「你状态」匹配)与定时修装(直接访问修装URL)。
+    每账号独立保存上次配置, 关闭弹框自动停止, 统计击杀不写日志。
+数据落到 数据/背包数据.json; 账号落到 配置/账号物品整理配置.json;
+挂刷配置落到 配置/挂刷辅助配置.json。
 (版本号唯一出处见下方 APP_VER 常量)
 """
 
@@ -39,7 +43,7 @@ try:
         QLabel, QPushButton, QLineEdit, QMessageBox, QFrame, QSizePolicy,
         QButtonGroup, QStackedWidget, QTableWidget, QTableWidgetItem,
         QHeaderView, QAbstractItemView, QListWidget, QListWidgetItem,
-        QProgressBar, QDialog, QFileDialog, QSpinBox, QTextEdit)
+        QProgressBar, QDialog, QFileDialog, QSpinBox, QTextEdit, QCheckBox)
     from PyQt5.QtCore import Qt, QThread, pyqtSignal, QSize
     from PyQt5.QtGui import QColor, QFont, QTextCursor
     HAS_GUI = True
@@ -49,11 +53,22 @@ except Exception:
 # ============================================================
 # 版本 / 常量
 # ============================================================
-APP_VER = "1.0"
-APP_BUILD = "2026-12-20"
+APP_VER = "1.1"
+APP_BUILD = "2026-12-22"
 CATS = ("道具", "药品", "宝石")
 
 CHANGELOG = """\
+【v1.1】2026-12-22
+· 新增「挂刷辅助」：顶栏「删除账号」后增加入口，按当前选中账号弹出配置与击杀统计面板。
+  返回游戏→地图页模糊匹配怪物名→点攻击→结算点击「继续」/「继续战斗」计1只→继续点怪；异常点「返回游戏」，
+  找不到怪物一直刷新页面；攻击与刷新统一使用设置的攻击频率。
+· 支持启用万能药（按英文 ; 分隔的触发状态，在「你状态」段匹配；不启用则完全不消耗万能药）
+  与启用修装（直接访问输入的修装URL，按「修装间隔(分钟)」执行，不做铁匠铺兜底）。
+· 点击「开始挂刷」即保存该账号配置，运行中修改不生效，停止后修改再开始才生效；
+  关闭弹框自动停止；每账号单独存储上次配置；仅显示击杀统计，不写日志。
+· 同步移动端：汇总页去掉「删除账号」、更新数据改为次按钮样式；单独账号页去掉「全部读取」，
+  挪入「删除账号」并新增「挂刷辅助」。
+
 【v1.0】2026-12-20
 · 首版: 从「简易低级副本1.0」改造为多账号背包物品查看工具。
 · 只读: 负重 / 银贝 / 铜贝 + 道具 / 药品 / 宝石 三个页签, 自动翻完所有页合并。
@@ -337,10 +352,15 @@ def decode_page(r):
         if not enc:
             continue
         try:
-            return strip_broadcast(body.decode(enc))
+            raw = body.decode(enc)
+            out = strip_broadcast(raw)
+            # 兜底: 剥播报误删正文时退回完整解码页
+            return raw if ("<a" not in out and "<a" in raw) else out
         except (LookupError, UnicodeDecodeError):
             continue
-    return strip_broadcast(body.decode("utf-8", "replace"))
+    raw = body.decode("utf-8", "replace")
+    out = strip_broadcast(raw)
+    return raw if ("<a" not in out and "<a" in raw) else out
 
 
 _HREF = r"href=[\"']?([^\"'>\s]+)[\"']?"
@@ -360,6 +380,153 @@ def find_exact_anchor(page, text):
         if raw.strip() == text:
             return text, href
     return None
+
+
+# ============================================================
+# 挂刷辅助 · 页面解析工具（参考「简易挂机2.5」的战斗判定口径）
+# ============================================================
+DEAD_HREF = ("javascript:", "mailto:", "#")
+# 地图页里这些是导航/路口/功能按钮, 不能当成怪物去模糊匹配
+NAV_SKIP_WORDS = (
+    "返回游戏", "返回", "继续", "状态", "物品", "装备", "刷新", "帮助", "聊天",
+    "排行", "军团", "好友", "宠物", "队伍", "任务", "查看", "下一页", "上一页",
+    "返回上页", "跳转", "确定", "取消", "关闭", "攻击", "撤退", "撤离", "使用",
+    "万能药", "神圣药水", "体力宝", "养牛场", "花场", "城内地图", "登录", "传送",
+    "离开", "小M报时", "交易", "地图", "背包", "系统", "设置",
+)
+
+
+def is_dead_href(href):
+    return (not href) or href.strip().lower().startswith(DEAD_HREF)
+
+
+def find_attack(page):
+    """精确匹配「攻击」——避开「开始自动攻击」。"""
+    a = find_exact_anchor(page, "攻击")
+    return a[1] if a else None
+
+
+# 结算页的继续类按钮: 点击其中任意一个即记 1 只击杀
+CONTINUE_WORDS = ("继续", "继续战斗")
+
+
+def find_continue_anchor(page):
+    """找结算页的「继续」/「继续战斗」链接(必须有效 href), 返回 (text, href) 或 None。"""
+    anchors = [(raw.strip(), href) for raw, href in _simple_anchors(page)
+               if raw.strip() and not is_dead_href(href)]
+    for word in CONTINUE_WORDS:
+        for t, href in anchors:
+            if t == word or t.rstrip("!！。. ") == word:
+                return t, href
+    return None
+
+
+def find_anchor(page, *keys, mode="any"):
+    """按链接文字包含匹配找锚点, 返回 (text, href) 或 None。"""
+    ks = [k for k in keys if k]
+    if not ks:
+        return None
+    for raw, href in _simple_anchors(page):
+        t = raw.strip()
+        if not t or is_dead_href(href):
+            continue
+        if mode == "and":
+            if all(k in t for k in ks):
+                return t, href
+        elif any(k in t for k in ks):
+            return t, href
+    return None
+
+
+def my_bad_status(page, tokens=None):
+    """只在「你状态:(...)」这一段里找负面状态; tokens 为空时用默认 诅咒/虚弱/制裁 5~10。"""
+    txt = page_text(page)
+    m = re.search(r"你状态\s*[:：][^（(]{0,10}[（(]([^)）]*)[)）]", txt)
+    seg = m.group(1) if m else ""
+    if not seg:
+        return ""
+    if tokens:
+        for tk in tokens:
+            if tk and tk in seg:
+                return tk
+        return ""
+    for w in ("诅咒", "虚弱", "制裁"):
+        for lv in range(5, 11):
+            mark = "%s%d" % (w, lv)
+            if mark in seg:
+                return mark
+    return ""
+
+
+def parse_status_tokens(text):
+    """把用户输入的触发状态按英文 ; 拆成列表(兼容中文分号/换行)。"""
+    return [s.strip() for s in re.split(r"[;；\r\n]+", text or "") if s.strip()]
+
+
+def _segment(page, start, end):
+    """截取两个标记之间的 HTML 片段(用于限定怪物所在区间)。"""
+    i = (page or "").find(start)
+    if i < 0:
+        return ""
+    i += len(start)
+    j = (page or "").find(end, i) if end else -1
+    return page[i:j] if j > 0 else page[i:]
+
+
+def find_monster_link(page, name):
+    """按怪物名模糊匹配, 优先在普通地图页「你看到…请选择路口」区间内找。
+
+    0) 普通地图页(有「你看到…请选择路口」): 只在此区间点怪, 区间内没有就返回 None 去刷新,
+       绝不误点「山边/紫石林」等路口或底部功能导航;
+    1) 非此结构的页面(如活动页): 全页先排除含导航词的链接;
+    2) 再放宽为只排除文字本身即导航词, 兼容带状态后缀的怪物(如「圣战使者 (虚弱)」)。
+    """
+    want = (name or "").strip().lower()
+    if not want:
+        return None
+    seg = _segment(page, "你看到", "请选择路口") or _segment(page, "你看到", "请选择")
+    if seg:
+        for t, href in _simple_anchors(seg):
+            t = t.strip()
+            if not t or is_dead_href(href):
+                continue
+            if any(k in t for k in NAV_SKIP_WORDS):
+                continue
+            if want in t.lower():
+                return t, href
+        return None
+    anchors = [(raw.strip(), href) for raw, href in _simple_anchors(page)
+               if raw.strip() and not is_dead_href(href)]
+    for t, href in anchors:
+        if any(k in t for k in NAV_SKIP_WORDS):
+            continue
+        if want in t.lower():
+            return t, href
+    for t, href in anchors:
+        if t in NAV_SKIP_WORDS:
+            continue
+        if want in t.lower():
+            return t, href
+    return None
+
+
+def is_grinding_anomaly(page):
+    """异常页判定: 防刷/网络异常/野怪消失/受伤阵亡/押镖锁等。
+
+    注意: 「阵亡」不能单字词命中——活动规则/聊天里常有「超时或阵亡后不能再次进入」
+    这类说明文字; 死亡/受伤提示必须无「攻击」按钮且非结算页才判定。
+    """
+    t = page_text(page)
+    if (
+        is_throttled(page)
+        or "网络异常" in t or "正在授权" in t
+        or "野怪不存在" in t or "已消失" in t
+        or "押镖期间" in t
+    ):
+        return True
+    if find_attack(page) or "你战胜了" in t or find_continue_anchor(page):
+        return False
+    return ("你已经阵亡" in t or "你已阵亡" in t or "已经受伤" in t or "请先治疗" in t)
 
 
 # ============================================================
@@ -796,6 +963,7 @@ QPushButton:disabled { color: #565d6b; background: #1e222a; }
 QPushButton#primary { background: #2f7d5c; border: 1px solid #3a9d72; color: #fff; }
 QPushButton#primary:hover { background: #38926d; }
 QPushButton#danger { background: #8a3a3a; border: 1px solid #a54848; color: #fff; }
+QPushButton#ghost { background: #20242c; border: 1px solid #333947; color: #d7dae0; }
 QPushButton#seg { background: #10131a; border: 1px solid #2a2e37; border-radius: 6px;
                   padding: 6px 18px; color: #9aa2b1; }
 QPushButton#seg:checked { background: #26313d; color: #e8eaee; border-color: #34485a; }
@@ -822,6 +990,10 @@ QProgressBar { background: #262b35; border-radius: 3px; height: 6px; text-align:
 QProgressBar::chunk { background: #c9a45c; border-radius: 3px; }
 QLabel#dlgtitle { font-size: 15px; font-weight: bold; color: #e8eaee; }
 QLabel#dlgnote { color: #8b93a3; font-size: 12px; }
+QLabel#gsnote { color: #8b93a3; font-size: 11px; background: #10131a;
+                border: 1px solid #2a2e37; border-radius: 6px; padding: 8px; }
+QLabel#gswarn { color: #d9b96c; font-size: 11px; background: #2a2419;
+                border: 1px solid #4a3e28; border-radius: 6px; padding: 6px; }
 QLabel#logline { color: #5fc08a; font-size: 11px; }
 QTextEdit#giftlog { background: #0d1016; border: 1px solid #2a2e37; border-radius: 6px;
                    color: #9fb0c4; font-size: 11px; font-family: Consolas, Menlo, monospace;
@@ -968,6 +1140,291 @@ class GiftWorker(QThread):
 
 
 # ============================================================
+# 挂刷辅助 · 后台线程 + 配置弹框（统计击杀, 不写日志）
+# ============================================================
+GS_NOTE = (
+    "挂刷辅助功能说明：只需要输入修装地址，页面地址直接读取识别用户的URL。"
+    "需要自动走到有怪物的地址，如果找不到怪物，会一直刷新页面，直到找到为止"
+    "（挂刷脚本不会自动停，怪物会被打完，需要等待刷新，只能一直刷新，直到怪物出来，"
+    "匹配到，执行攻击指令）。不要关闭挂刷辅助弹框，关闭自动停止。"
+    "每一个账号单独存储上一次使用记录。\n"
+    "万能药备注：勾选后按英文 ; 分隔触发状态（如「诅咒9;诅咒10;」），"
+    "仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。"
+    "不勾选则完全不消耗万能药。"
+)
+
+
+class GuashuaWorker(QThread):
+    """挂刷主循环：攻击与页面刷新统一使用 cfg['rate'] 毫秒节奏。"""
+    sig_stat = pyqtSignal(str, int, str)   # (状态, 本次击杀, "目标 / 时长")
+    sig_done = pyqtSignal(str)            # 结束原因
+
+    def __init__(self, url, cfg, parent=None):
+        super().__init__(parent)
+        self.url = url
+        self.cfg = dict(cfg)
+        self.running = True
+        self.rate = max(25, int(self.cfg.get("rate") or 500))
+        self.kills = 0
+        self.start_ts = time.time()
+        self.last_repair = time.time()
+        self.status = "准备中"
+
+    def stop(self):
+        self.running = False
+
+    def _emit(self, status=None):
+        if status:
+            self.status = status
+        target = int(self.cfg.get("target") or 0)
+        el = int(time.time() - self.start_ts)
+        goal = ("%d" % target) if target > 0 else "不限"
+        self.sig_stat.emit(self.status, self.kills, "%s / %02d:%02d" % (goal, el // 60, el % 60))
+
+    def _sleep(self):
+        """统一节奏：每次请求前等待一个攻击频率周期, 可被 stop() 立即打断。"""
+        end = time.time() + self.rate / 1000.0
+        while self.running and time.time() < end:
+            time.sleep(min(0.05, max(0.001, end - time.time())))
+
+    def _get(self, sess, url):
+        if not self.running or not url:
+            return ""
+        self._sleep()
+        try:
+            return fetch(sess, url)
+        except Exception:
+            return ""
+
+    def _use_potion(self, sess, page):
+        """不启用万能药时直接返回, 不消耗任何药。"""
+        if not self.cfg.get("potionOn"):
+            return page
+        tokens = parse_status_tokens(self.cfg.get("potion") or "")
+        bad = my_bad_status(page, tokens)
+        if not bad:
+            return page
+        med = find_anchor(page, "万能药")
+        if not med:
+            return page
+        self._emit("使用万能药(%s)" % bad)
+        np = self._get(sess, resolve(med[1]))
+        return np if np else page
+
+    def run(self):
+        sess = new_session()
+        target = int(self.cfg.get("target") or 0)
+        monster = (self.cfg.get("monster") or "").strip()
+        repair_url = (self.cfg.get("repairUrl") or "").strip()
+        repair_min = float(self.cfg.get("repairMin") or 0)
+        repair_on = bool(self.cfg.get("repairOn")) and bool(repair_url) and repair_min > 0
+        self.last_repair = time.time()
+        try:
+            cur = self.url
+            # 入口: 先点一次「返回游戏」回到地图
+            page = self._get(sess, cur)
+            back = find_exact_anchor(page, "返回游戏")
+            if back and not is_dead_href(back[1]):
+                cur = resolve(back[1])
+                page = self._get(sess, cur)
+            self._emit("找怪中")
+            while self.running:
+                if target > 0 and self.kills >= target:
+                    self._emit("已达目标")
+                    break
+                # 1) 防刷 / 网络异常 → 点返回游戏
+                if is_throttled(page) or "网络异常" in page_text(page) or "正在授权" in page_text(page):
+                    self._emit("异常·返回游戏")
+                    back = find_exact_anchor(page, "返回游戏") or find_exact_anchor(page, "返回")
+                    if back and not is_dead_href(back[1]):
+                        cur = resolve(back[1])
+                    page = self._get(sess, cur)
+                    continue
+                # 2) 结算页 → 点击「继续」/「继续战斗」→ 记 1 只 → 再继续点怪
+                #    击杀计数严格以成功点击继续类链接为准, 不凭正文「你战胜了」直接计数
+                atk_href = find_attack(page)
+                cont = find_continue_anchor(page)
+                if cont and (not atk_href or "你战胜了" in page_text(page)):
+                    cur = resolve(cont[1])
+                    nxt = self._get(sess, cur)
+                    if not self.running:
+                        break
+                    if not nxt:
+                        continue  # 点击失败不计数, 下一轮重试同一继续链接
+                    self.kills += 1
+                    self._emit("已击杀 %d" % self.kills)
+                    page = nxt
+                    continue
+                # 3) 战斗页 → 按需万能药 → 一直点「攻击」
+                if atk_href and not is_dead_href(atk_href):
+                    page = self._use_potion(sess, page)
+                    atk_href = find_attack(page)
+                    if not self.running:
+                        break
+                    if atk_href and not is_dead_href(atk_href):
+                        self._emit("攻击中")
+                        cur = resolve(atk_href)
+                        page = self._get(sess, cur)
+                    continue
+                # 4) 其他异常页（野怪不存在 / 受伤 / 阵亡 / 押镖锁）→ 点「返回游戏」
+                #    若页面没有返回入口, 不要原地空转, 落入后面的点怪/刷新逻辑
+                if is_grinding_anomaly(page):
+                    back = find_exact_anchor(page, "返回游戏") or find_exact_anchor(page, "返回")
+                    if back and not is_dead_href(back[1]):
+                        self._emit("异常·返回游戏")
+                        cur = resolve(back[1])
+                        page = self._get(sess, cur)
+                        continue
+                # 5) 按修装间隔直接访问修装URL（不做铁匠铺兜底）
+                if repair_on and time.time() - self.last_repair >= repair_min * 60:
+                    self._emit("修装中")
+                    self._get(sess, repair_url)
+                    self.last_repair = time.time()
+                    page = self._get(sess, cur)
+                    continue
+                # 6) 地图页: 模糊匹配怪物名, 点怪开打
+                ml = find_monster_link(page, monster)
+                if ml:
+                    self._emit("点怪「%s」" % ml[0])
+                    cur = resolve(ml[1])
+                    page = self._get(sess, cur)
+                    continue
+                # 7) 没找到怪 → 一直刷新页面（与攻击共用攻击频率）
+                self._emit("刷新找怪")
+                rf = find_exact_anchor(page, "刷新")
+                if rf and not is_dead_href(rf[1]):
+                    cur = resolve(rf[1])
+                page = self._get(sess, cur)
+        finally:
+            self.running = False
+            self._emit("已停止")
+            self.sig_done.emit("挂刷已停止")
+
+
+class GuashuaDlg(QDialog):
+    """挂刷辅助弹框：统计击杀面板 + 5 项配置 + 修装间隔 + 开始/停止。"""
+    sig_toggle = pyqtSignal(bool)   # True=点开始挂刷, False=请求停止/关闭弹框
+    sig_closed = pyqtSignal()
+
+    def __init__(self, name, cfg, parent=None):
+        super().__init__(parent)
+        self.name = name
+        self.running = False
+        self.setWindowTitle("挂刷辅助 · %s" % name)
+        self.resize(560, 600)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(9)
+
+        t = QLabel("挂刷辅助 · %s" % name); t.setObjectName("dlgtitle"); lay.addWidget(t)
+        d = QLabel("页面地址直接读取识别用户的URL · 每号独立保存上次配置 · 统计击杀不写日志")
+        d.setObjectName("dlgnote"); lay.addWidget(d)
+
+        # 统计击杀面板
+        stat = QHBoxLayout(); stat.setSpacing(8)
+        self.c_status = KpiCard("状态", "未运行")
+        self.c_kills = KpiCard("本次击杀", "0")
+        self.c_goal = KpiCard("目标 / 时长", "不限 / 00:00")
+        for c in (self.c_status, self.c_kills, self.c_goal):
+            stat.addWidget(c, 1)
+        lay.addLayout(stat)
+
+        note = QLabel(GS_NOTE); note.setObjectName("gsnote")
+        note.setWordWrap(True); lay.addWidget(note)
+
+        # 配置项
+        self.ed_monster = QLineEdit(); self.ed_monster.setPlaceholderText("输入怪物名称（模糊匹配）")
+        self.ed_rate = QLineEdit(); self.ed_rate.setPlaceholderText("攻击与页面刷新统一间隔（ms，如 500）")
+        self.ed_target = QLineEdit(); self.ed_target.setPlaceholderText("杀够停止挂刷，不填一直击杀")
+
+        def add_row(label, widget):
+            r = QHBoxLayout(); r.setSpacing(8)
+            lb = QLabel(label); lb.setFixedWidth(100)
+            r.addWidget(lb); r.addWidget(widget, 1)
+            lay.addLayout(r)
+
+        add_row("怪物名称", self.ed_monster)
+        add_row("攻击频率", self.ed_rate)
+        add_row("击杀数量", self.ed_target)
+
+        self.ck_potion = QCheckBox("启用万能药")
+        self.ed_potion = QLineEdit(); self.ed_potion.setPlaceholderText("输入触发使用的状态，英文 ; 隔开，如 诅咒9;诅咒10;")
+        rp = QHBoxLayout(); rp.setSpacing(8)
+        rp.addWidget(self.ck_potion); rp.addWidget(self.ed_potion, 1)
+        lay.addLayout(rp)
+
+        self.ck_repair = QCheckBox("启用修装")
+        self.ed_repair = QLineEdit(); self.ed_repair.setPlaceholderText("输入修装地址，直接调用")
+        rr = QHBoxLayout(); rr.setSpacing(8)
+        rr.addWidget(self.ck_repair); rr.addWidget(self.ed_repair, 1)
+        lay.addLayout(rr)
+
+        self.ed_repair_min = QLineEdit(); self.ed_repair_min.setPlaceholderText("修装间隔(分钟)，如 5")
+        rm = QHBoxLayout(); rm.setSpacing(8)
+        lb = QLabel(""); lb.setFixedWidth(100)
+        rm.addWidget(lb); rm.addWidget(self.ed_repair_min, 1)
+        lay.addLayout(rm)
+
+        self.warn = QLabel("运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效")
+        self.warn.setObjectName("gswarn"); self.warn.setWordWrap(True)
+        self.warn.setVisible(False); lay.addWidget(self.warn)
+
+        btns = QHBoxLayout()
+        self.btn_close = QPushButton("关闭"); self.btn_close.clicked.connect(self.close)
+        self.btn_toggle = QPushButton("开始挂刷"); self.btn_toggle.setObjectName("primary")
+        self.btn_toggle.clicked.connect(self._on_toggle)
+        btns.addStretch(1); btns.addWidget(self.btn_close); btns.addWidget(self.btn_toggle)
+        lay.addLayout(btns)
+
+        # 加载上次配置
+        self.ed_monster.setText(str(cfg.get("monster") or ""))
+        self.ed_rate.setText(str(cfg.get("rate") or ""))
+        self.ed_target.setText(str(cfg.get("target") or ""))
+        self.ck_potion.setChecked(bool(cfg.get("potionOn")))
+        self.ed_potion.setText(str(cfg.get("potion") or ""))
+        self.ck_repair.setChecked(bool(cfg.get("repairOn")))
+        self.ed_repair.setText(str(cfg.get("repairUrl") or ""))
+        self.ed_repair_min.setText(str(cfg.get("repairMin") or ""))
+
+    def read_cfg(self):
+        return {
+            "monster": self.ed_monster.text().strip(),
+            "rate": self.ed_rate.text().strip(),
+            "target": self.ed_target.text().strip(),
+            "potionOn": self.ck_potion.isChecked(),
+            "potion": self.ed_potion.text().strip(),
+            "repairOn": self.ck_repair.isChecked(),
+            "repairUrl": self.ed_repair.text().strip(),
+            "repairMin": self.ed_repair_min.text().strip(),
+        }
+
+    def set_stats(self, status, kills, goal_elapsed):
+        self.c_status.set_value(status)
+        self.c_kills.set_value(str(kills))
+        self.c_goal.set_value(goal_elapsed)
+
+    def set_running(self, on):
+        self.running = on
+        self.btn_toggle.setText("停止挂刷" if on else "开始挂刷")
+        self.btn_toggle.setObjectName("danger" if on else "primary")
+        self.btn_toggle.style().unpolish(self.btn_toggle)
+        self.btn_toggle.style().polish(self.btn_toggle)
+        self.warn.setVisible(on)
+        if not on and self.c_status.val.text() != "已停止":
+            self.c_status.set_value("未运行")
+
+    def _on_toggle(self):
+        self.sig_toggle.emit(not self.running)
+
+    def closeEvent(self, e):
+        # 不要关闭挂刷辅助弹框，关闭自动停止
+        if self.running:
+            self.sig_toggle.emit(False)
+        self.sig_closed.emit()
+        super().closeEvent(e)
+
+
+# ============================================================
 # 主窗口
 # ============================================================
 class MainWindow(QMainWindow):
@@ -988,6 +1445,9 @@ class MainWindow(QMainWindow):
         self.gift_worker = None
         self.gift_item = None
         self.gift_target = None
+        self.gs_dlg = None
+        self.gs_worker = None
+        self.gs_running_name = None
         self.load_cfg()
         self.load_bag()
         self._build_ui()
@@ -1038,6 +1498,15 @@ class MainWindow(QMainWindow):
     def save_bag(self):
         _json_write(self.bag_path(), self.bag, indent=1)
 
+    def gs_cfg_path(self):
+        return os.path.join(cfg_dir(), "挂刷辅助配置.json")
+
+    def load_gs_cfg(self):
+        return _json_read(self.gs_cfg_path()).get("accounts") or {}
+
+    def save_gs_cfg(self, data):
+        _json_write(self.gs_cfg_path(), {"accounts": data}, indent=2)
+
     # ---------- 界面 ----------
     def _build_ui(self):
         central = QWidget(); self.setCentralWidget(central)
@@ -1073,7 +1542,8 @@ class MainWindow(QMainWindow):
         tl.addWidget(self.url, 1)
         badd = QPushButton("识别并添加"); badd.setObjectName("primary"); badd.clicked.connect(self.on_add)
         bdel = QPushButton("删除账号"); bdel.setObjectName("danger"); bdel.clicked.connect(self.on_del)
-        tl.addWidget(badd); tl.addWidget(bdel)
+        bgs = QPushButton("挂刷辅助"); bgs.setObjectName("ghost"); bgs.clicked.connect(self.on_guashua)
+        tl.addWidget(badd); tl.addWidget(bdel); tl.addWidget(bgs)
         root.addWidget(top)
 
         # 两个视图
@@ -1268,6 +1738,9 @@ class MainWindow(QMainWindow):
         else:
             it = self.acct_list.item(row)
             self.cur = it.data(Qt.UserRole) if it else None
+        # 切换账号时关闭上一账号的挂刷弹框(运行中除外), 避免统计与按钮沿用旧账号
+        if self.gs_dlg and self.gs_dlg.name != self.cur and not self.gs_dlg.running:
+            self.gs_dlg.close()
         self.render_single()
         self._refresh_log()
 
@@ -1307,10 +1780,16 @@ class MainWindow(QMainWindow):
         name = self.acct_list.item(row).data(Qt.UserRole)
         if QMessageBox.question(self, "确认删除", "确定删除账号「%s」？其背包数据也会移除。" % name) != QMessageBox.Yes:
             return
+        if self.gs_running_name == name and self.gs_dlg:
+            self.gs_dlg.close()
         if name in self.roles:
             del self.roles[name]
         if name in self.bag:
             del self.bag[name]
+        gs_cfg = self.load_gs_cfg()
+        if name in gs_cfg:
+            del gs_cfg[name]
+            self.save_gs_cfg(gs_cfg)
         self.order = [n for n in self.order if n != name]
         self.save_cfg(); self.save_bag()
         self.rebuild_accounts(); self.refresh_all()
@@ -1496,6 +1975,98 @@ class MainWindow(QMainWindow):
                 self.on_read(False)
         else:
             QMessageBox.warning(self, "赠送失败", msg)
+
+    # ---------- 挂刷辅助 ----------
+    def on_guashua(self):
+        name = self.cur
+        url = (self.roles.get(name) or {}).get("url") if name else ""
+        if not name or not url:
+            QMessageBox.warning(self, "提示", "请先选中一个有效账号")
+            return
+        if self.gs_running_name and self.gs_running_name != name:
+            QMessageBox.information(self, "提示",
+                                    "账号「%s」正在挂刷，请先停止后再切换账号" % self.gs_running_name)
+            return
+        if self.gs_dlg and self.gs_dlg.isVisible():
+            if self.gs_dlg.name == name:
+                self.gs_dlg.raise_()
+                self.gs_dlg.activateWindow()
+                return
+            # 旧弹框属于其他账号: 关闭后重建, 统计面板从 0 开始
+            self.gs_dlg.close()
+        cfg = self.load_gs_cfg().get(name) or {}
+        dlg = GuashuaDlg(name, cfg, self)
+        dlg.sig_toggle.connect(lambda on, n=name, u=url, d=dlg: self._gs_toggle(n, u, d, on))
+        dlg.sig_closed.connect(lambda d=dlg: self._gs_dlg_closed(d))
+        self.gs_dlg = dlg
+        dlg.show()
+
+    def _gs_dlg_closed(self, dlg):
+        if self.gs_dlg is dlg:
+            self.gs_dlg = None
+
+    def _gs_toggle(self, name, url, dlg, on):
+        if not on:
+            if self.gs_worker and self.gs_worker.isRunning():
+                self.gs_worker.stop()
+            self.gs_running_name = None
+            dlg.set_running(False)
+            return
+        cfg = dlg.read_cfg()
+        if not cfg["monster"]:
+            QMessageBox.warning(dlg, "提示", "请输入怪物名称")
+            return
+        try:
+            rate = int(cfg["rate"])
+        except ValueError:
+            QMessageBox.warning(dlg, "提示", "请输入有效的攻击频率（ms）")
+            return
+        if rate < 25:
+            QMessageBox.warning(dlg, "提示", "攻击频率不能小于 25 ms")
+            return
+        cfg["rate"] = rate
+        if cfg["target"]:
+            try:
+                cfg["target"] = int(cfg["target"])
+                if cfg["target"] < 1:
+                    raise ValueError()
+            except ValueError:
+                QMessageBox.warning(dlg, "提示", "击杀数量需为正整数，不填则一直击杀")
+                return
+        else:
+            cfg["target"] = 0
+        if cfg["repairOn"]:
+            if not cfg["repairUrl"]:
+                QMessageBox.warning(dlg, "提示", "启用修装时请输入修装地址")
+                return
+            try:
+                cfg["repairMin"] = float(cfg["repairMin"])
+                if cfg["repairMin"] <= 0:
+                    raise ValueError()
+            except ValueError:
+                QMessageBox.warning(dlg, "提示", "请输入有效的修装间隔（分钟）")
+                return
+        else:
+            cfg["repairMin"] = 0
+        # 点击「开始挂刷」即保存该账号配置（每号独立）
+        all_cfg = self.load_gs_cfg()
+        all_cfg[name] = cfg
+        self.save_gs_cfg(all_cfg)
+        eff = dict(cfg)   # 生效快照：运行中修改配置不生效
+        self.gs_running_name = name
+        dlg.set_running(True)
+        dlg.set_stats("启动中", 0, "不限 / 00:00" if not eff["target"] else "%d / 00:00" % eff["target"])
+        w = GuashuaWorker(url, eff, self)
+        w.sig_stat.connect(dlg.set_stats)
+        w.sig_done.connect(lambda _msg, n=name: self._gs_done(n))
+        self.gs_worker = w
+        w.start()
+
+    def _gs_done(self, name):
+        if self.gs_running_name == name:
+            self.gs_running_name = None
+        if self.gs_dlg and self.gs_dlg.name == name:
+            self.gs_dlg.set_running(False)
 
     # ---------- 赠送日志显示 ----------
     def _refresh_log(self):
