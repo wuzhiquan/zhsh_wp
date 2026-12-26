@@ -632,13 +632,23 @@ function gsLoad(){
   gsKills = c.kills || 0;
   gsUpdateStat();
 }
+function gsFmtDuration(sec){
+  // <1小时 mm:ss, >=1小时 HH:mm:ss, >=1天 XX天HH:mm:ss
+  sec = Math.max(0, Math.floor(sec || 0));
+  var d = Math.floor(sec / 86400), rem = sec % 86400;
+  var h = Math.floor(rem / 3600); rem = rem % 3600;
+  var mi = Math.floor(rem / 60), s = rem % 60;
+  function p(n){ return String(n).padStart(2,'0'); }
+  if(d > 0) return d + '天' + p(h) + ':' + p(mi) + ':' + p(s);
+  if(h > 0) return p(h) + ':' + p(mi) + ':' + p(s);
+  return p(mi) + ':' + p(s);
+}
 function gsUpdateStat(){
   $('gs-st').textContent = gsRunning ? '挂刷中' : '未运行';
   $('gs-st').className = 'vl ' + (gsRunning ? 'on' : 'off');
   $('gs-kills').textContent = gsKills;
   var t = gsStartTs ? Math.floor((Date.now() - gsStartTs)/1000) : 0;
-  $('gs-goal').textContent = (gsEff && gsEff.target ? fmt(gsEff.target) : '不限') + ' / ' +
-    String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0');
+  $('gs-goal').textContent = (gsEff && gsEff.target ? fmt(gsEff.target) : '不限') + ' / ' + gsFmtDuration(t);
   $('gs-warn').classList.toggle('hidden', !gsRunning);
   $('gs-toggle').textContent = gsRunning ? '停止挂刷' : '开始挂刷';
   $('gs-toggle').className = 'btn ' + (gsRunning ? 'danger' : 'primary');

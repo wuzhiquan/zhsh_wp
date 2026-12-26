@@ -1155,6 +1155,19 @@ GS_NOTE = (
 )
 
 
+def fmt_gs_duration(sec):
+    """挂刷时长: <1小时 mm:ss, >=1小时 HH:mm:ss, >=1天 XX天HH:mm:ss"""
+    sec = max(0, int(sec))
+    d, rem = divmod(sec, 86400)
+    h, rem = divmod(rem, 3600)
+    mi, s = divmod(rem, 60)
+    if d > 0:
+        return "%d天%02d:%02d:%02d" % (d, h, mi, s)
+    if h > 0:
+        return "%02d:%02d:%02d" % (h, mi, s)
+    return "%02d:%02d" % (mi, s)
+
+
 class GuashuaWorker(QThread):
     """挂刷主循环：攻击与页面刷新统一使用 cfg['rate'] 毫秒节奏。"""
     sig_stat = pyqtSignal(str, int, str)   # (状态, 本次击杀, "目标 / 时长")
@@ -1180,7 +1193,7 @@ class GuashuaWorker(QThread):
         target = int(self.cfg.get("target") or 0)
         el = int(time.time() - self.start_ts)
         goal = ("%d" % target) if target > 0 else "不限"
-        self.sig_stat.emit(self.status, self.kills, "%s / %02d:%02d" % (goal, el // 60, el % 60))
+        self.sig_stat.emit(self.status, self.kills, "%s / %s" % (goal, fmt_gs_duration(el)))
 
     def _sleep(self, min_gap=0.0):
         """统一节奏：每次请求前等待一个攻击频率周期, 可被 stop() 立即打断。
@@ -1495,6 +1508,9 @@ class GuashuaDlg(QDialog):
         self.c_status.set_value(status)
         self.c_kills.set_value(str(kills))
         self.c_goal.set_value(goal_elapsed)
+        # 时长出现时/天后字符串变长, 自动缩字号避免 KPI 卡被撑宽或截断
+        sz = 12 if len(goal_elapsed) > 15 else (14 if len(goal_elapsed) > 11 else 20)
+        self.c_goal.val.setStyleSheet("color: #e8eaee; font-size: %dpx; font-weight: bold;" % sz)
 
     def set_running(self, on):
         self.running = on
