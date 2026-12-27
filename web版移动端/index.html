@@ -147,6 +147,14 @@
   .gs-warn.hidden { display:none; }
   .gs-btns { display:flex; gap:8px; margin-top:10px; }
   .gs-btns .btn { flex:1; padding:11px; font-size:12px; }
+  /* 挂刷模式 Tab（普通挂刷 / 牛头山挂刷） */
+  .gs-tabs { display:flex; background:var(--input); border:1px solid var(--line); border-radius:8px; padding:3px; gap:3px; margin-bottom:9px; }
+  .gs-tabs button { flex:1; border:none; background:transparent; color:var(--mut); font-size:11px; padding:8px 0; border-radius:6px; cursor:pointer; }
+  .gs-tabs button.on { background:#1d3328; color:var(--green2); font-weight:700; }
+  .gs-ntnote { background:var(--input); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:#8b93a3; font-size:10px; line-height:1.65; margin-bottom:10px; }
+  .gs-ntnote b { color:#c2c8d4; }
+  .gs-only-normal.hidden { display:none !important; }
+  .gs-ntnote.hidden { display:none; }
 
   .toast { position:fixed; left:50%; bottom:76px; transform:translateX(-50%) translateY(10px); background:#262b35; border:1px solid #3a404d; color:var(--tx2); padding:9px 15px; border-radius:20px; font-size:11px; z-index:60; opacity:0; pointer-events:none; transition:.22s; white-space:nowrap; max-width:88%; overflow:hidden; text-overflow:ellipsis; }
   .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
@@ -311,18 +319,26 @@
       <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
     </div>
 
-    <div class="gs-row"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
-    <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
+    <div class="gs-tabs" id="gs-tabs">
+      <button id="gs-tab-normal" class="on" type="button">普通挂刷</button>
+      <button id="gs-tab-niutou" type="button">牛头山挂刷</button>
+    </div>
+
+    <div class="gs-row gs-only-normal"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
+    <div class="gs-row gs-only-normal"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
     <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="25" placeholder="攻击与页面刷新统一间隔（ms，如 500）"></div>
     <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
     <div class="gs-row">
       <label class="ck"><input type="checkbox" id="gs-potion-ck">启用万能药</label>
       <input class="inp" id="gs-potion" placeholder="触发状态，英文 ; 隔开，如 诅咒9;诅咒10;">
     </div>
-    <div class="gs-row">
+    <div class="gs-row gs-only-normal">
       <label class="ck" style="width:auto"><input type="checkbox" id="gs-repair-ck">启用卖装/修装（每隔</label>
       <input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" style="flex:0 0 74px" placeholder="分钟">
       <span style="color:var(--mut);font-size:11px;flex-shrink:0">分钟）</span>
+    </div>
+    <div class="gs-ntnote hidden" id="gs-ntnote">
+      <b>牛头山挂刷说明：</b>牛头山需要玩家自己进到地图里面去，请先手动进入牛头山再点「开始挂刷」，所以没有遇怪URL和怪物名称。一共12层，只有<b>第十、十一、十二层</b>的怪物才是需要挂刷的，一到九层不去。只刷十~十二层：按「主干→东侧→西侧」顺序逐图轮转，防止走漏。凡是在「你看到:」到「请选择路口」之间的怪物都会一个一个点击击杀；若区间出现<b>「野怪刷新剩余」</b>字眼说明还在倒计时，切到下一个地图；若区间没有任何文字，说明怪物倒计时刚完成，会按攻击频率一直刷新页面直到怪物出来。<b>不要关闭挂刷辅助弹框，关闭自动停止。</b>
     </div>
 
     <div class="gs-warn hidden" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
@@ -337,7 +353,7 @@
 <script src="js/config.js"></script>
 <script>
 // VConsole：移动端调试（查看 localStorage / 网络 / 日志）。上线后如需关闭，注释下面两行即可。
-if (window.VConsole) { try { new VConsole(); } catch(e){} }
+// if (window.VConsole) { try { new VConsole(); } catch(e){} }
 
 /* ==================== 本地存储层（localStorage，无数据库）==================== */
 var LS = {
@@ -611,6 +627,21 @@ var GS_NAV_SKIP = ['返回游戏','返回','继续','状态','物品','装备','
   '确定','取消','关闭','攻击','撤退','撤离','使用','万能药','神圣药水','体力宝',
   '养牛场','花场','城内地图','登录','传送','离开','小M报时','交易','地图','背包','系统','设置'];
 var gsRun = false, gsEff = null, gsKills = 0, gsStartTs = 0, gsTick = null, gsLastRepair = 0;
+var gsMode = 'normal';   // 挂刷模式: normal=普通挂刷, niutou=牛头山挂刷
+
+/* 挂刷模式 Tab：普通挂刷 / 牛头山挂刷（牛头山没有遇怪URL/怪物名称/卖装修装） */
+function gsSwitchMode(mode){
+  gsMode = mode;
+  var nt = mode === 'niutou';
+  $('gs-tab-normal').classList.toggle('on', !nt);
+  $('gs-tab-niutou').classList.toggle('on', nt);
+  Array.prototype.forEach.call(document.querySelectorAll('.gs-only-normal'), function(el){
+    el.classList.toggle('hidden', nt);
+  });
+  $('gs-ntnote').classList.toggle('hidden', !nt);
+}
+$('gs-tab-normal').addEventListener('click', function(){ gsSwitchMode('normal'); });
+$('gs-tab-niutou').addEventListener('click', function(){ gsSwitchMode('niutou'); });
 
 function gsResolve(href){
   if(!href) return GS_BASE;
@@ -707,6 +738,184 @@ function gsBadStatus(html, tokens){
   for(var i=0;i<tokens.length;i++) if(tokens[i] && seg.indexOf(tokens[i])>=0) return tokens[i];
   return '';
 }
+
+/* ---------- 牛头山挂刷（特殊地图: 入口+12层, 每层主干/东侧/西侧共3张图） ---------- */
+var GS_NT_ROTATION = [[10,'t'],[10,'e'],[10,'w'],[11,'t'],[11,'e'],[11,'w'],[12,'t'],[12,'e'],[12,'w']];
+var GS_NT_POS_NAME = { t:'主干', e:'东侧', w:'西侧' };
+function gsNtLayerNum(text){
+  // 「牛头山十一层」→ 11；「牛头山入口」→ 0；解析失败 → -1
+  var t = (text||'').replace(/<[^>]+>/g,'').replace(/\s|　/g,'');
+  if(t.indexOf('牛头山入口') === 0) return 0;
+  var m = /^牛头山([一二三四五六七八九十]{1,2})层/.exec(t);
+  if(!m) return -1;
+  var cn = m[1], d = {'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+  if(cn === '十') return 10;
+  if(cn.charAt(0) === '十') return 10 + (d[cn.charAt(1)] || 0);
+  if(cn.charAt(cn.length - 1) === '十') return (d[cn.charAt(0)] || 0) * 10;
+  return d[cn] !== undefined ? d[cn] : -1;
+}
+function gsNtDirs(html){
+  // 解析「请选择路口」之后的路口链接: {方向: [目标层号, href]}
+  var seg = gsSegment(html, '请选择路口') || '';
+  var re = /([东南西北])\s*[：:]\s*<a[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi, m, dirs = {};
+  while((m = re.exec(seg))){
+    var d = m[1], h = m[2] || m[3] || m[4] || '';
+    var layer = gsNtLayerNum(m[5]);
+    if(h && layer >= 0 && !dirs[d]) dirs[d] = [layer, h];
+  }
+  return dirs;
+}
+function gsNtPos(dirs){
+  // 由路口推断当前位置: [层号, 't'|'e'|'w'] 或 null
+  // 主干图必有 北(上一层)/南(下一层) 之一; 东西侧图只有一个出口
+  if(dirs['北'] || dirs['南']){
+    if(dirs['北']){
+      var l = dirs['北'][0];
+      return l === 1 ? [0,'t'] : [l - 1,'t'];   // 北→一层 是「牛头山入口」
+    }
+    return [dirs['南'][0] + 1,'t'];
+  }
+  if(dirs['东'] && dirs['西']) return null;
+  if(dirs['东']) return [dirs['东'][0],'w'];    // 唯一出口向东 → 当前在西侧
+  if(dirs['西']) return [dirs['西'][0],'e'];    // 唯一出口向西 → 当前在东侧
+  return null;
+}
+function gsNtMonsters(html){
+  // 「你看到…请选择路口」区间的怪物链接（排除导航词）
+  var seg = gsSegment(html, '你看到', '请选择路口') || gsSegment(html, '你看到', '请选择');
+  if(!seg) return [];
+  return gsAnchors(seg).filter(function(p){
+    if(gsDeadHref(p[1])) return false;
+    for(var i=0;i<GS_NAV_SKIP.length;i++){ if(p[0].indexOf(GS_NAV_SKIP[i])>=0) return false; }
+    return true;
+  });
+}
+function gsNtNavStep(layer, pos, dirs, tgt){
+  // 牛头山寻路: 返回从当前位置走向目标(层,位置)的下一步链接; 无法走返回 null
+  var tLayer = tgt[0], tPos = tgt[1];
+  if(pos !== 't') return (dirs['东'] || dirs['西'])[1];   // 东西侧: 点唯一出口回主干
+  if(layer !== tLayer){
+    var d = tLayer > layer ? '北' : '南';
+    return dirs[d] ? dirs[d][1] : null;
+  }
+  if(tPos !== 't'){
+    var d2 = tPos === 'e' ? '东' : '西';
+    return dirs[d2] ? dirs[d2][1] : null;
+  }
+  return null;
+}
+function gsNtLoop(startUrl){
+  // 牛头山挂刷主循环（玩家手动进图后启动）:
+  // 只刷 10~12 层, 按「主干→东侧→西侧」逐图轮转; 区间有怪逐一击杀,
+  // 有「野怪刷新剩余」切下个地图, 区间为空则按攻击频率刷新等怪出。
+  var u = startUrl;
+  var rotIdx = 0;
+  function step(page){
+    if(!gsRun) return;
+    if(gsEff.target > 0 && gsKills >= gsEff.target){ gsStop('已击杀 ' + gsEff.target + ' 只，停止挂刷'); return; }
+    var t = gsText(page);
+    // 1) 防刷/网络异常 → 返回游戏
+    if(/战斗机|反应不过来|网络异常|正在授权/.test(t)){
+      gsUpdateStat('异常·返回游戏');
+      var b = gsExact(page,'返回游戏') || gsExact(page,'返回');
+      if(b && !gsDeadHref(b)) u = gsResolve(b);
+      return gsGet(u).then(step);
+    }
+    // 2) 结算页 → 点「继续」/「继续战斗」记 1 只
+    var atk = gsExact(page,'攻击'), cont = gsContinue(page);
+    if(cont && (!atk || page.indexOf('你战胜了')>=0)){
+      var cu = gsResolve(cont[1]);
+      return gsGet(cu).then(function(np){
+        if(!gsRun) return;
+        if(!np) return step(page);   // 点击失败不计数, 重试同一继续链接
+        gsKills++; gsUpdateStat('已击杀 ' + gsKills);
+        if(gsEff.target > 0 && gsKills >= gsEff.target){ gsStop('已击杀 ' + gsEff.target + ' 只，停止挂刷'); return; }
+        u = cu;
+        return step(np);
+      });
+    }
+    // 3) 战斗页 → 按需万能药 → 一直点「攻击」
+    if(atk && !gsDeadHref(atk)){
+      var pStep = Promise.resolve(page);
+      if(gsEff.potionOn){
+        var tokens = gsEff.potion.split(/[;；\r\n]+/).map(function(s){return s.trim();}).filter(Boolean);
+        var bad = gsBadStatus(page, tokens);
+        var med = bad ? gsFindAnchor(page, '万能药') : null;
+        if(med){ gsUpdateStat('使用万能药(' + bad + ')'); pStep = gsGet(gsResolve(med[1])); }
+      }
+      return pStep.then(function(np){
+        if(!gsRun) return;
+        var a2 = gsExact(np, '攻击');
+        if(a2 && !gsDeadHref(a2)){
+          gsUpdateStat('攻击中');
+          u = gsResolve(a2);
+          return gsGet(u).then(step);
+        }
+        return step(np);
+      });
+    }
+    // 4) 其他异常页（野怪消失/受伤/阵亡）→ 返回游戏
+    if(gsIsAnomaly(page)){
+      var b2 = gsExact(page,'返回游戏') || gsExact(page,'返回');
+      if(b2 && !gsDeadHref(b2)){
+        gsUpdateStat('异常·返回游戏');
+        u = gsResolve(b2);
+        return gsGet(u).then(step);
+      }
+    }
+    // 5) 牛头山地图页: 定位当前层/主干东西侧
+    var dirs = gsNtDirs(page), pos = gsNtPos(dirs);
+    if(!pos){
+      // 不在牛头山地图（玩家未进图/被带离）→ 回入口重试, 等玩家手动进图
+      gsUpdateStat('未在牛头山·请手动进入地图');
+      u = (ROLES[cur] && ROLES[cur].url) || startUrl;
+      return gsGet(u, 500).then(function(p2){
+        if(!gsRun) return;
+        var back3 = gsExact(p2, '返回游戏');
+        if(back3 && !gsDeadHref(back3)){ u = gsResolve(back3); return gsGet(u, 500).then(step); }
+        return step(p2);
+      });
+    }
+    var layer = pos[0], ppos = pos[1];
+    var tgt = GS_NT_ROTATION[rotIdx];
+    if(layer !== tgt[0] || ppos !== tgt[1]){
+      // 6a) 赶路: 走向轮转目标图
+      var href = gsNtNavStep(layer, ppos, dirs, tgt);
+      if(href){
+        gsUpdateStat('移动·' + layer + '层' + GS_NT_POS_NAME[ppos] + '→' + tgt[0] + '层' + GS_NT_POS_NAME[tgt[1]]);
+        u = gsResolve(href);
+        return gsGet(u, 500).then(step);
+      }
+      rotIdx = (rotIdx + 1) % GS_NT_ROTATION.length;
+      return step(page);
+    }
+    // 6b) 已在轮转目标图: 先杀怪 → 倒计时切图 → 空则刷新等怪
+    var mons = gsNtMonsters(page);
+    if(mons.length){
+      gsUpdateStat('牛头山' + layer + '层·' + GS_NT_POS_NAME[ppos] + ' 点怪「' + mons[0][0] + '」');
+      u = gsResolve(mons[0][1]);
+      return gsGet(u).then(step);
+    }
+    var seg = gsSegment(page, '你看到', '请选择路口') || gsSegment(page, '你看到', '请选择');
+    if(gsText(seg).indexOf('野怪刷新剩余') >= 0){
+      gsUpdateStat('牛头山' + layer + '层·' + GS_NT_POS_NAME[ppos] + ' 倒计时中·切下个地图');
+      rotIdx = (rotIdx + 1) % GS_NT_ROTATION.length;
+      return step(page);
+    }
+    // 区间为空 = 倒计时刚结束, 按攻击频率一直刷新直到怪物出现
+    gsUpdateStat('牛头山' + layer + '层·' + GS_NT_POS_NAME[ppos] + ' 刷新等怪');
+    var rf = gsExact(page, '刷新');
+    if(rf && !gsDeadHref(rf)) u = gsResolve(rf);
+    return gsGet(u).then(step);
+  }
+  // 入口: 与普通挂刷一致, 先点一次「返回游戏」进入当前所在地图
+  return gsGet(u).then(function(p){
+    if(!gsRun) return;
+    var back = gsExact(p, '返回游戏');
+    if(back && !gsDeadHref(back)){ u = gsResolve(back); return gsGet(u).then(step); }
+    return step(p);
+  });
+}
 function gsIsAnomaly(html){
   // 注意: 「阵亡」不能单字词命中——活动规则/聊天里常有「超时或阵亡后不能再次进入」
   var t = gsText(html);
@@ -762,10 +971,12 @@ function gsLoad(){
   $('gs-potion').value = c.potion || '';
   $('gs-repair-ck').checked = !!c.repairOn;
   $('gs-repair-min').value = c.repairMin || '';
+  gsSwitchMode(c.mode === 'niutou' ? 'niutou' : 'normal');
   gsUpdateStat('未运行');
 }
 function gsReadCfg(){
   return {
+    mode: gsMode,
     meetUrl: $('gs-meet').value.trim(),
     monster: $('gs-monster').value.trim(), rate: $('gs-rate').value.trim(),
     target: $('gs-target').value.trim(),
@@ -941,16 +1152,22 @@ function gsLoop(startUrl){
 function gsStart(){
   if(!cur){ toast('请先选择账号'); return; }
   var cfg = gsReadCfg();
-  if(cfg.meetUrl && !/^https?:\/\//i.test(cfg.meetUrl)){
-    toast('遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL'); return;
+  var ntMode = cfg.mode === 'niutou';
+  if(!ntMode){
+    if(cfg.meetUrl && !/^https?:\/\//i.test(cfg.meetUrl)){
+      toast('遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL'); return;
+    }
+    if(!cfg.monster){ toast('请输入怪物名称'); return; }
   }
-  if(!cfg.monster){ toast('请输入怪物名称'); return; }
   var rate = parseInt(cfg.rate, 10);
   if(isNaN(rate) || rate < 25){ toast('攻击频率不能小于 25 ms'); return; }
   cfg.rate = rate;
   cfg.target = cfg.target ? parseInt(cfg.target, 10) : 0;
   if(cfg.target && (isNaN(cfg.target) || cfg.target < 1)){ toast('击杀数量需为正整数'); return; }
-  if(cfg.repairOn){
+  if(ntMode){
+    // 牛头山挂刷: 不做卖装/修装
+    cfg.repairOn = false; cfg.repairMin = 0;
+  } else if(cfg.repairOn){
     cfg.repairMin = parseFloat(cfg.repairMin);
     if(isNaN(cfg.repairMin) || cfg.repairMin <= 0){ toast('启用卖装/修装时请输入有效的间隔（分钟）'); return; }
   } else cfg.repairMin = 0;
@@ -960,9 +1177,11 @@ function gsStart(){
   gsUpdateStat('启动中');
   gsTick = setInterval(function(){ if(gsRun) gsUpdateStat(); }, 1000);
   toast('已保存配置并开始挂刷');
-  var url = cfg.meetUrl || (ROLES[cur] && ROLES[cur].url);
+  var url = ntMode ? (ROLES[cur] && ROLES[cur].url)
+                   : (cfg.meetUrl || (ROLES[cur] && ROLES[cur].url));
   if(!url){ gsStop('当前账号没有URL'); return; }
-  gsLoop(url).catch(function(){ if(gsRun) gsStop('挂刷异常停止'); });
+  var loop = ntMode ? gsNtLoop : gsLoop;
+  loop(url).catch(function(){ if(gsRun) gsStop('挂刷异常停止'); });
 }
 function gsClose(){ if(gsRun) gsStop('已关闭弹框，挂刷自动停止'); $('gs-mask').classList.add('hidden'); }
 $('btn-gs').addEventListener('click',function(){ if(!cur){ toast('请先选择账号'); return; } gsLoad(); $('gs-mask').classList.remove('hidden'); });

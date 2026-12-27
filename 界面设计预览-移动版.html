@@ -214,6 +214,13 @@
   .gs-row .ck input { accent-color:#2f7d5c; width:14px; height:14px; }
   .gs-warn { color:#d9b96c; font-size:10px; background:#2a2419; border:1px solid #4a3e28; border-radius:7px; padding:6px 8px; margin:8px 0; }
   .gs-warn.hidden { display:none; }
+  /* 挂刷模式 Tab（普通挂刷 / 牛头山挂刷） */
+  .gs-tabs { display:flex; background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:3px; gap:3px; margin-bottom:9px; }
+  .gs-tabs button { flex:1; border:none; background:transparent; color:#9aa2b1; font-size:11px; padding:8px 0; border-radius:6px; cursor:pointer; }
+  .gs-tabs button.on { background:#1d3328; color:#5fc08a; font-weight:700; }
+  .gs-ntnote { background:#10131a; border:1px solid #2a2e37; border-radius:8px; padding:8px 10px; color:#8b93a3; font-size:10px; line-height:1.65; margin-bottom:10px; }
+  .gs-ntnote b { color:#c2c8d4; }
+  .gs-ntnote.hidden, .gs-only-normal.hidden { display:none; }
   .gs-btns { display:flex; gap:8px; margin-top:10px; }
   .gs-btns .btn { flex:1; padding:11px; font-size:12px; }
 
@@ -419,18 +426,26 @@
           <b>万能药备注：</b>勾选后按英文 ; 隔开输入触发状态（如「诅咒9;诅咒10;」），仅在战斗页「你状态:(...)」命中时点一次「万能药」；常见副本状态为 诅咒5~10 / 虚弱5~10 / 制裁5~10。不勾选则完全不消耗万能药。
         </div>
 
-        <div class="gs-row"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
-        <div class="gs-row"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
+        <div class="gs-tabs" id="gs-tabs">
+          <button id="gs-tab-normal" class="on" type="button">普通挂刷</button>
+          <button id="gs-tab-niutou" type="button">牛头山挂刷</button>
+        </div>
+
+        <div class="gs-row gs-only-normal"><label>遇怪URL</label><input class="inp" id="gs-meet" placeholder="城市中走到有怪的URL，不填默认获取识别URL"></div>
+        <div class="gs-row gs-only-normal"><label>怪物名称</label><input class="inp" id="gs-monster" placeholder="输入怪物名称（模糊匹配）"></div>
         <div class="gs-row"><label>攻击频率</label><input class="inp" id="gs-rate" type="number" min="25" placeholder="攻击与页面刷新统一间隔（ms，如 500）"></div>
         <div class="gs-row"><label>击杀数量</label><input class="inp" id="gs-target" type="number" min="1" placeholder="杀够停止挂刷，不填一直击杀"></div>
         <div class="gs-row">
           <label class="ck"><input type="checkbox" id="gs-potion-ck">启用万能药</label>
           <input class="inp" id="gs-potion" placeholder="输入触发使用的状态">
         </div>
-        <div class="gs-row">
+        <div class="gs-row gs-only-normal">
           <label class="ck" style="width:auto"><input type="checkbox" id="gs-repair-ck">启用卖装/修装（每隔</label>
           <input class="inp" id="gs-repair-min" type="number" min="0.1" step="0.1" style="flex:0 0 74px" placeholder="分钟">
           <span style="color:#9aa2b1;font-size:11px;flex-shrink:0">分钟）</span>
+        </div>
+        <div class="gs-ntnote hidden" id="gs-ntnote">
+          <b>牛头山挂刷说明：</b>请先手动进入牛头山地图再开始挂刷。只刷<b>十、十一、十二层</b>，按「主干→东侧→西侧」顺序逐图轮转，防止走漏。怪物名称不用填，「你看到:」到「请选择路口」之间的怪物会一个一个点击击杀。若区间出现<b>「野怪刷新剩余」</b>则切到下一个地图；若区间为空说明倒计时刚结束，会按攻击频率一直刷新页面直到怪物出现。
         </div>
 
         <div class="gs-warn hidden" id="gs-warn">运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效</div>
@@ -653,6 +668,17 @@ function gsUpdateStat(){
   $('gs-toggle').textContent = gsRunning ? '停止挂刷' : '开始挂刷';
   $('gs-toggle').className = 'btn ' + (gsRunning ? 'danger' : 'primary');
 }
+/* 挂刷模式 Tab 演示：普通挂刷 / 牛头山挂刷 */
+function gsSwitchMode(mode){
+  $('gs-tab-normal').classList.toggle('on', mode === 'normal');
+  $('gs-tab-niutou').classList.toggle('on', mode === 'niutou');
+  Array.prototype.forEach.call(document.querySelectorAll('.gs-only-normal'), function(el){
+    el.classList.toggle('hidden', mode === 'niutou');
+  });
+  $('gs-ntnote').classList.toggle('hidden', mode !== 'niutou');
+}
+$('gs-tab-normal').addEventListener('click', function(){ gsSwitchMode('normal'); });
+$('gs-tab-niutou').addEventListener('click', function(){ gsSwitchMode('niutou'); });
 function gsSnapshot(){
   return {
     meetUrl: $('gs-meet').value.trim(),

@@ -530,6 +530,89 @@ def is_grinding_anomaly(page):
     return ("你已经阵亡" in t or "你已阵亡" in t or "已经受伤" in t or "请先治疗" in t)
 
 
+# ------------------------------------------------------------
+# 牛头山挂刷 · 页面解析（特殊地图: 入口+12层, 每层主干/东侧/西侧共3张图）
+# ------------------------------------------------------------
+NT_ROTATION = ((10, "t"), (10, "e"), (10, "w"), (11, "t"), (11, "e"), (11, "w"),
+               (12, "t"), (12, "e"), (12, "w"))
+NT_POS_NAME = {"t": "主干", "e": "东侧", "w": "西侧"}
+# 路口链接: 「北：牛头山十一层」等（「北：」为纯文本, 层名是链接）
+NT_DIR_ANCHOR_RE = re.compile(
+    r"([东南西北])\s*[：:]\s*<a[^>]*?href\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))[^>]*>(.*?)</a>",
+    re.I | re.S,
+)
+
+
+def nt_layer_num(text):
+    """「牛头山十一层」→ 11；「牛头山入口」→ 0；解析失败 → -1。"""
+    t = strip_html(text or "").replace(" ", "").replace("　", "")
+    if t.startswith("牛头山入口"):
+        return 0
+    m = re.match(r"^牛头山([一二三四五六七八九十]{1,2})层", t)
+    if not m:
+        return -1
+    cn = m.group(1)
+    digits = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+              "六": 6, "七": 7, "八": 8, "九": 9}
+    if cn == "十":
+        return 10
+    if cn.startswith("十"):
+        return 10 + digits.get(cn[1:], 0)
+    if cn.endswith("十"):
+        return digits.get(cn[0], 0) * 10
+    return digits.get(cn, -1)
+
+
+def nt_parse_dirs(page):
+    """解析「请选择路口」之后的路口链接: {方向: (目标层号, href)}。"""
+    seg = _segment(page, "请选择路口", None)
+    dirs = {}
+    for m in NT_DIR_ANCHOR_RE.finditer(seg or ""):
+        d = m.group(1)
+        href = (m.group(2) or m.group(3) or m.group(4) or "").strip()
+        layer = nt_layer_num(m.group(5))
+        if href and d not in dirs and layer >= 0:
+            dirs[d] = (layer, href)
+    return dirs
+
+
+def nt_parse_pos(dirs):
+    """由路口推断当前位置: 返回 (层号, 't'|'e'|'w') 或 None。
+
+    主干图必有 北(上一层)/南(下一层) 之一; 东西侧图只有一个出口
+    （出口向东 → 当前在西侧, 出口向西 → 当前在东侧）。"""
+    if "北" in dirs or "南" in dirs:
+        if "北" in dirs:
+            layer = dirs["北"][0]
+            if layer == 1:
+                return 0, "t"      # 北→一层 是「牛头山入口」
+            return layer - 1, "t"
+        return dirs["南"][0] + 1, "t"
+    if "东" in dirs and "西" in dirs:
+        return None
+    if "东" in dirs:
+        return dirs["东"][0], "w"
+    if "西" in dirs:
+        return dirs["西"][0], "e"
+    return None
+
+
+def nt_monsters(page):
+    """「你看到…请选择路口」区间的怪物链接列表（排除导航词）。"""
+    seg = _segment(page, "你看到", "请选择路口") or _segment(page, "你看到", "请选择")
+    if not seg:
+        return []
+    out = []
+    for t, href in _simple_anchors(seg):
+        t = t.strip()
+        if not t or is_dead_href(href):
+            continue
+        if any(k in t for k in NAV_SKIP_WORDS):
+            continue
+        out.append((t, href))
+    return out
+
+
 # ============================================================
 # 背包读取核心
 # ============================================================
@@ -1154,6 +1237,17 @@ GS_NOTE = (
     "不勾选则完全不消耗万能药。"
 )
 
+GS_NT_NOTE = (
+    "牛头山挂刷说明：牛头山需要玩家自己进到地图里面去，请先手动进入牛头山再点「开始挂刷」，"
+    "所以没有遇怪URL和怪物名称。一共12层，只有第十、十一、十二层的怪物才是需要挂刷的，"
+    "一到九层的怪物爆的物品不需要，不去。\n"
+    "只刷十~十二层：按「主干→东侧→西侧」顺序逐图轮转，防止走漏（每层都有主干/东/西3张图，"
+    "主干往北是下一层，东西路口是同层两侧）。凡是在「你看到:」到「请选择路口」之间的怪物"
+    "都会一个一个点击击杀；若区间出现「野怪刷新剩余」字眼说明还在倒计时，切到下一个地图；"
+    "若区间没有任何文字，说明怪物倒计时刚完成，会按攻击频率一直刷新页面直到怪物出来。"
+    "不要关闭挂刷辅助弹框，关闭自动停止。每一个账号单独存储上一次使用记录。"
+)
+
 
 def fmt_gs_duration(sec):
     """挂刷时长: <1小时 mm:ss, >=1小时 HH:mm:ss, >=1天 XX天HH:mm:ss"""
@@ -1308,6 +1402,144 @@ class GuashuaWorker(QThread):
         return np if np else page
 
     def run(self):
+        if (self.cfg.get("mode") or "normal") == "niutou":
+            self.run_niutou()
+        else:
+            self.run_normal()
+
+    def _nt_nav_step(self, layer, pos, dirs, tgt):
+        """牛头山寻路: 返回从当前位置走向目标(层,位置)的下一步链接; 无法走返回 None。"""
+        t_layer, t_pos = tgt
+        if pos != "t":
+            # 东西侧只有一个出口, 点它回到本层主干
+            d = "东" if "东" in dirs else "西"
+            return dirs[d][1]
+        if layer != t_layer:
+            d = "北" if t_layer > layer else "南"
+            if d not in dirs:
+                return None
+            return dirs[d][1]
+        if t_pos != "t":
+            d = "东" if t_pos == "e" else "西"
+            if d not in dirs:
+                return None
+            return dirs[d][1]
+        return None
+
+    def run_niutou(self):
+        """牛头山挂刷主循环（玩家手动进图后启动）:
+        只刷 10~12 层, 按「主干→东侧→西侧」逐图轮转; 区间有怪逐一击杀,
+        有「野怪刷新剩余」切下个地图, 区间为空则按攻击频率刷新等怪出。"""
+        sess = new_session()
+        target = int(self.cfg.get("target") or 0)
+        try:
+            cur_url = self.url
+            page = self._get(sess, cur_url)
+            # 入口: 与普通挂刷一致, 先点一次「返回游戏」进入当前所在地图
+            back = find_exact_anchor(page, "返回游戏")
+            if back and not is_dead_href(back[1]):
+                cur_url = resolve(back[1])
+                page = self._get(sess, cur_url)
+            self._emit("牛头山挂刷启动")
+            rot_idx = 0
+            while self.running:
+                if target > 0 and self.kills >= target:
+                    self._emit("已达目标")
+                    break
+                t = page_text(page)
+                # 1) 防刷 / 网络异常 → 点返回游戏
+                if is_throttled(page) or "网络异常" in t or "正在授权" in t:
+                    self._emit("异常·返回游戏")
+                    back = find_exact_anchor(page, "返回游戏") or find_exact_anchor(page, "返回")
+                    if back and not is_dead_href(back[1]):
+                        cur_url = resolve(back[1])
+                        page = self._get(sess, cur_url)
+                    continue
+                # 2) 结算页 → 点「继续」/「继续战斗」记 1 只
+                atk_href = find_attack(page)
+                cont = find_continue_anchor(page)
+                if cont and (not atk_href or "你战胜了" in t):
+                    cur_url = resolve(cont[1])
+                    nxt = self._get(sess, cur_url)
+                    if not self.running:
+                        break
+                    if not nxt:
+                        continue
+                    self.kills += 1
+                    self._emit("已击杀 %d" % self.kills)
+                    page = nxt
+                    continue
+                # 3) 战斗页 → 按需万能药 → 一直点「攻击」
+                if atk_href and not is_dead_href(atk_href):
+                    page = self._use_potion(sess, page)
+                    atk_href = find_attack(page)
+                    if not self.running:
+                        break
+                    if atk_href and not is_dead_href(atk_href):
+                        self._emit("攻击中")
+                        cur_url = resolve(atk_href)
+                        page = self._get(sess, cur_url)
+                    continue
+                # 4) 其他异常页 → 点「返回游戏」
+                if is_grinding_anomaly(page):
+                    back = find_exact_anchor(page, "返回游戏") or find_exact_anchor(page, "返回")
+                    if back and not is_dead_href(back[1]):
+                        self._emit("异常·返回游戏")
+                        cur_url = resolve(back[1])
+                        page = self._get(sess, cur_url)
+                        continue
+                # 5) 牛头山地图页: 定位当前层/主干东西侧
+                dirs = nt_parse_dirs(page)
+                pos = nt_parse_pos(dirs)
+                if pos is None:
+                    # 不在牛头山地图（玩家未进图/被带离）→ 回入口重试, 等玩家手动进图
+                    self._emit("未在牛头山·请手动进入地图")
+                    cur_url = self.url
+                    page = self._get(sess, cur_url, min_gap=1.0)
+                    back = find_exact_anchor(page, "返回游戏")
+                    if back and not is_dead_href(back[1]):
+                        cur_url = resolve(back[1])
+                        page = self._get(sess, cur_url, min_gap=1.0)
+                    continue
+                layer, ppos = pos
+                tgt = NT_ROTATION[rot_idx]
+                if (layer, ppos) != tgt:
+                    # 6a) 赶路: 走向轮转目标图
+                    href = self._nt_nav_step(layer, ppos, dirs, tgt)
+                    if href:
+                        self._emit("移动·%d层%s → %d层%s"
+                                   % (layer, NT_POS_NAME[ppos], tgt[0], NT_POS_NAME[tgt[1]]))
+                        cur_url = resolve(href)
+                        page = self._get(sess, cur_url, min_gap=0.5)
+                        continue
+                    rot_idx = (rot_idx + 1) % len(NT_ROTATION)
+                    continue
+                # 6b) 已在轮转目标图: 先杀怪 → 倒计时切图 → 空则刷新等怪
+                mons = nt_monsters(page)
+                if mons:
+                    self._emit("牛头山%d层·%s 点怪「%s」"
+                               % (layer, NT_POS_NAME[ppos], mons[0][0]))
+                    cur_url = resolve(mons[0][1])
+                    page = self._get(sess, cur_url)
+                    continue
+                seg = _segment(page, "你看到", "请选择路口") or _segment(page, "你看到", "请选择")
+                if "野怪刷新剩余" in page_text(seg):
+                    self._emit("牛头山%d层·%s 野怪刷新倒计时中·切下个地图"
+                               % (layer, NT_POS_NAME[ppos]))
+                    rot_idx = (rot_idx + 1) % len(NT_ROTATION)
+                    continue
+                # 区间为空 = 倒计时刚结束, 按攻击频率一直刷新直到怪物出现
+                self._emit("牛头山%d层·%s 刷新等怪" % (layer, NT_POS_NAME[ppos]))
+                rf = find_exact_anchor(page, "刷新")
+                if rf and not is_dead_href(rf[1]):
+                    cur_url = resolve(rf[1])
+                page = self._get(sess, cur_url)
+        finally:
+            self.running = False
+            self._emit("已停止")
+            self.sig_done.emit("挂刷已停止")
+
+    def run_normal(self):
         sess = new_session()
         target = int(self.cfg.get("target") or 0)
         monster = (self.cfg.get("monster") or "").strip()
@@ -1438,6 +1670,21 @@ class GuashuaDlg(QDialog):
 
         note = QLabel(GS_NOTE); note.setObjectName("gsnote")
         note.setWordWrap(True); lay.addWidget(note)
+        self.note = note
+
+        # 挂刷模式 Tab：普通挂刷 / 牛头山挂刷
+        tabs = QHBoxLayout(); tabs.setSpacing(6)
+        self.btn_tab_normal = QPushButton("普通挂刷"); self.btn_tab_normal.setCheckable(True)
+        self.btn_tab_niutou = QPushButton("牛头山挂刷"); self.btn_tab_niutou.setCheckable(True)
+        self.btn_tab_normal.clicked.connect(lambda: self._switch_mode("normal"))
+        self.btn_tab_niutou.clicked.connect(lambda: self._switch_mode("niutou"))
+        tabs.addWidget(self.btn_tab_normal, 1); tabs.addWidget(self.btn_tab_niutou, 1)
+        lay.addLayout(tabs)
+
+        self.nt_note = QLabel(GS_NT_NOTE)
+        self.nt_note.setObjectName("gsnote"); self.nt_note.setWordWrap(True)
+        self.nt_note.setVisible(False); lay.addWidget(self.nt_note)
+        self.nt_normal_only = []   # 仅普通挂刷显示的控件
 
         # 配置项
         self.ed_meet = QLineEdit()
@@ -1446,14 +1693,16 @@ class GuashuaDlg(QDialog):
         self.ed_rate = QLineEdit(); self.ed_rate.setPlaceholderText("攻击与页面刷新统一间隔（ms，如 500）")
         self.ed_target = QLineEdit(); self.ed_target.setPlaceholderText("杀够停止挂刷，不填一直击杀")
 
-        def add_row(label, widget):
+        def add_row(label, widget, normal_only=False):
             r = QHBoxLayout(); r.setSpacing(8)
             lb = QLabel(label); lb.setFixedWidth(100)
             r.addWidget(lb); r.addWidget(widget, 1)
             lay.addLayout(r)
+            if normal_only:
+                self.nt_normal_only += [lb, widget]
 
-        add_row("遇怪URL", self.ed_meet)
-        add_row("怪物名称", self.ed_monster)
+        add_row("遇怪URL", self.ed_meet, normal_only=True)
+        add_row("怪物名称", self.ed_monster, normal_only=True)
         add_row("攻击频率", self.ed_rate)
         add_row("击杀数量", self.ed_target)
 
@@ -1466,10 +1715,12 @@ class GuashuaDlg(QDialog):
         self.ck_repair = QCheckBox("启用卖装/修装（每隔")
         self.ed_repair_min = QLineEdit(); self.ed_repair_min.setFixedWidth(70)
         self.ed_repair_min.setPlaceholderText("分钟")
+        self.lb_repair_unit = QLabel("分钟）")
         rr = QHBoxLayout(); rr.setSpacing(6)
         rr.addWidget(self.ck_repair); rr.addWidget(self.ed_repair_min)
-        rr.addWidget(QLabel("分钟）")); rr.addStretch(1)
+        rr.addWidget(self.lb_repair_unit); rr.addStretch(1)
         lay.addLayout(rr)
+        self.nt_normal_only += [self.ck_repair, self.ed_repair_min, self.lb_repair_unit]
 
         self.warn = QLabel("运行中修改配置不会生效；停止挂刷后修改配置，再点「开始挂刷」才生效")
         self.warn.setObjectName("gswarn"); self.warn.setWordWrap(True)
@@ -1492,8 +1743,29 @@ class GuashuaDlg(QDialog):
         self.ck_repair.setChecked(bool(cfg.get("repairOn")))
         self.ed_repair_min.setText(str(cfg.get("repairMin") or ""))
 
+        # 恢复上次的挂刷模式（普通 / 牛头山）
+        self._switch_mode("niutou" if cfg.get("mode") == "niutou" else "normal")
+
+    def _switch_mode(self, mode):
+        """切换 普通挂刷/牛头山挂刷: 牛头山没有 遇怪URL/怪物名称/卖装修装 三项。"""
+        nt = mode == "niutou"
+        for w in self.nt_normal_only:
+            w.setVisible(not nt)
+        self.note.setVisible(not nt)
+        self.nt_note.setVisible(nt)
+        self.btn_tab_normal.setChecked(not nt)
+        self.btn_tab_niutou.setChecked(nt)
+        on = ("QPushButton { background:#1d3328; color:#5fc08a; font-weight:bold;"
+              " border:1px solid #2f7d5c; border-radius:6px; padding:6px; }")
+        off = ("QPushButton { background:#10131a; color:#9aa2b1;"
+               " border:1px solid #2a2e37; border-radius:6px; padding:6px; }")
+        self.btn_tab_normal.setStyleSheet(off if nt else on)
+        self.btn_tab_niutou.setStyleSheet(on if nt else off)
+        self.mode = mode
+
     def read_cfg(self):
         return {
+            "mode": self.mode,
             "meetUrl": self.ed_meet.text().strip(),
             "monster": self.ed_monster.text().strip(),
             "rate": self.ed_rate.text().strip(),
@@ -2122,12 +2394,14 @@ class MainWindow(QMainWindow):
             dlg.set_running(False)
             return
         cfg = dlg.read_cfg()
-        if cfg["meetUrl"] and not cfg["meetUrl"].startswith(("http://", "https://")):
-            QMessageBox.warning(dlg, "提示", "遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL")
-            return
-        if not cfg["monster"]:
-            QMessageBox.warning(dlg, "提示", "请输入怪物名称")
-            return
+        nt_mode = cfg.get("mode") == "niutou"
+        if not nt_mode:
+            if cfg["meetUrl"] and not cfg["meetUrl"].startswith(("http://", "https://")):
+                QMessageBox.warning(dlg, "提示", "遇怪URL需以 http:// 或 https:// 开头，不填则默认获取识别URL")
+                return
+            if not cfg["monster"]:
+                QMessageBox.warning(dlg, "提示", "请输入怪物名称")
+                return
         try:
             rate = int(cfg["rate"])
         except ValueError:
@@ -2147,7 +2421,11 @@ class MainWindow(QMainWindow):
                 return
         else:
             cfg["target"] = 0
-        if cfg["repairOn"]:
+        if nt_mode:
+            # 牛头山挂刷: 不做卖装/修装
+            cfg["repairOn"] = False
+            cfg["repairMin"] = 0
+        elif cfg["repairOn"]:
             try:
                 cfg["repairMin"] = float(cfg["repairMin"])
                 if cfg["repairMin"] <= 0:
