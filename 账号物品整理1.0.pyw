@@ -58,6 +58,11 @@ APP_BUILD = "2026-12-22"
 CATS = ("道具", "药品", "宝石")
 
 CHANGELOG = """\
+【v1.1】2026-12-28
+· 挂刷辅助支持多账号同时挂刷：A账号挂刷中时，切换到B账号再点「挂刷辅助」可新开弹框并行挂刷；
+  同一账号仍最多一个弹框（运行中再点只置前已开弹框）；去掉「请先停止后再切换账号」的限制。
+· 移动端与设计页保持不变。
+
 【v1.1】2026-12-22
 · 新增「挂刷辅助」：顶栏「删除账号」后增加入口，按当前选中账号弹出配置与击杀统计面板。
   遇怪URL（留空默认识别URL）→地图页模糊匹配怪物名→点攻击→结算点击「继续」/「继续战斗」计1只→继续点怪；
@@ -1826,9 +1831,8 @@ class MainWindow(QMainWindow):
         self.gift_worker = None
         self.gift_item = None
         self.gift_target = None
-        self.gs_dlg = None
-        self.gs_worker = None
-        self.gs_running_name = None
+        self.gs_dlg = {}       # name -> GuashuaDlg（每账号最多一个弹框, 可多账号同时挂刷）
+        self.gs_workers = {}   # name -> GuashuaWorker
         self.load_cfg()
         self.load_bag()
         self._build_ui()
@@ -2119,9 +2123,10 @@ class MainWindow(QMainWindow):
         else:
             it = self.acct_list.item(row)
             self.cur = it.data(Qt.UserRole) if it else None
-        # 切换账号时关闭上一账号的挂刷弹框(运行中除外), 避免统计与按钮沿用旧账号
-        if self.gs_dlg and self.gs_dlg.name != self.cur and not self.gs_dlg.running:
-            self.gs_dlg.close()
+        # 切换账号时, 关闭其他账号未在挂刷的弹框; 运行中的弹框保持挂刷不受影响
+        for n, d in list(self.gs_dlg.items()):
+            if n != self.cur and not d.running:
+                d.close()
         self.render_single()
         self._refresh_log()
 
@@ -2161,8 +2166,15 @@ class MainWindow(QMainWindow):
         name = self.acct_list.item(row).data(Qt.UserRole)
         if QMessageBox.question(self, "确认删除", "确定删除账号「%s」？其背包数据也会移除。" % name) != QMessageBox.Yes:
             return
-        if self.gs_running_name == name and self.gs_dlg:
-            self.gs_dlg.close()
+        d = self.gs_dlg.get(name)
+        if d is not None:
+            d.close()   # closeEvent 会自动停止该账号的挂刷
+        else:
+            w = self.gs_workers.get(name)
+            if w and w.isRunning():
+                w.stop()
+        self.gs_dlg.pop(name, None)
+        self.gs_workers.pop(name, None)
         if name in self.roles:
             del self.roles[name]
         if name in self.bag:
@@ -2364,33 +2376,30 @@ class MainWindow(QMainWindow):
         if not name or not url:
             QMessageBox.warning(self, "提示", "请先选中一个有效账号")
             return
-        if self.gs_running_name and self.gs_running_name != name:
-            QMessageBox.information(self, "提示",
-                                    "账号「%s」正在挂刷，请先停止后再切换账号" % self.gs_running_name)
+        # 同一账号最多一个弹框: 已存在(含运行中)直接置前, 不再新建
+        d = self.gs_dlg.get(name)
+        if d is not None:
+            d.raise_()
+            d.activateWindow()
             return
-        if self.gs_dlg and self.gs_dlg.isVisible():
-            if self.gs_dlg.name == name:
-                self.gs_dlg.raise_()
-                self.gs_dlg.activateWindow()
-                return
-            # 旧弹框属于其他账号: 关闭后重建, 统计面板从 0 开始
-            self.gs_dlg.close()
+        # 其他账号在挂刷不影响: 直接为本账号再开一个弹框, 多账号可同时挂刷
         cfg = self.load_gs_cfg().get(name) or {}
         dlg = GuashuaDlg(name, cfg, self)
-        dlg.sig_toggle.connect(lambda on, n=name, u=url, d=dlg: self._gs_toggle(n, u, d, on))
-        dlg.sig_closed.connect(lambda d=dlg: self._gs_dlg_closed(d))
-        self.gs_dlg = dlg
+        dlg.sig_toggle.connect(lambda on, n=name, u=url, dd=dlg: self._gs_toggle(n, u, dd, on))
+        dlg.sig_closed.connect(lambda dd=dlg: self._gs_dlg_closed(dd))
+        self.gs_dlg[name] = dlg
         dlg.show()
 
     def _gs_dlg_closed(self, dlg):
-        if self.gs_dlg is dlg:
-            self.gs_dlg = None
+        for n, d in list(self.gs_dlg.items()):
+            if d is dlg:
+                self.gs_dlg.pop(n, None)
 
     def _gs_toggle(self, name, url, dlg, on):
         if not on:
-            if self.gs_worker and self.gs_worker.isRunning():
-                self.gs_worker.stop()
-            self.gs_running_name = None
+            w = self.gs_workers.get(name)
+            if w and w.isRunning():
+                w.stop()
             dlg.set_running(False)
             return
         cfg = dlg.read_cfg()
@@ -2440,20 +2449,19 @@ class MainWindow(QMainWindow):
         all_cfg[name] = cfg
         self.save_gs_cfg(all_cfg)
         eff = dict(cfg)   # 生效快照：运行中修改配置不生效
-        self.gs_running_name = name
         dlg.set_running(True)
         dlg.set_stats("启动中", 0, "不限 / 00:00" if not eff["target"] else "%d / 00:00" % eff["target"])
         w = GuashuaWorker(url, eff, self)
         w.sig_stat.connect(dlg.set_stats)
         w.sig_done.connect(lambda _msg, n=name: self._gs_done(n))
-        self.gs_worker = w
+        self.gs_workers[name] = w
         w.start()
 
     def _gs_done(self, name):
-        if self.gs_running_name == name:
-            self.gs_running_name = None
-        if self.gs_dlg and self.gs_dlg.name == name:
-            self.gs_dlg.set_running(False)
+        self.gs_workers.pop(name, None)
+        d = self.gs_dlg.get(name)
+        if d is not None:
+            d.set_running(False)
 
     # ---------- 赠送日志显示 ----------
     def _refresh_log(self):
